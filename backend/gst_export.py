@@ -1,6 +1,6 @@
 import re
 
-def validate_gstin(gstin: gstin_str := "") -> bool:
+def validate_gstin(gstin: str = "") -> bool:
     """
     Validates Indian GSTIN format: 2 digits state code, 10 chars PAN, 1 entity code, 1 Z, 1 checksum.
     Example: 32AABCR1234F1Z5
