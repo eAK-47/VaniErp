@@ -1,13 +1,9 @@
 from decimal import Decimal, ROUND_HALF_UP
 
-def calculate_reverse_bominflow(raw_cost: float, labour_cost: float, transport_cost: float, raw_qty: float, wastage_qty: float, grade_breakdown: dict):
+def calculate_reverse_bominflow(raw_cost: float, labour_cost: float, transport_cost: float, raw_qty: float, wastage_qty: float, grade_breakdown: dict, supplier_benchmark_pct: float = 4.5):
     """
-    Decimal-safe Reverse BOM calculation.
-    raw_cost + labour + transport = total landed cost.
-    sellable_qty = raw_qty - wastage_qty.
-    avg_landed_cost_per_kg = total_landed_cost / sellable_qty.
-    grade_breakdown: dict of grade_name -> qty (e.g. {"Grade A": 60, "Grade B": 35})
-    Allocates costs proportionally by quantity (or value).
+    Decimal-safe Reverse BOM calculation with Autonomous Wastage Sentinel.
+    Flags wastage spike if wastage_pct > 7.0% or exceeds supplier benchmark by > 2.0%.
     """
     c_raw = Decimal(str(raw_cost))
     c_labour = Decimal(str(labour_cost))
@@ -21,6 +17,9 @@ def calculate_reverse_bominflow(raw_cost: float, labour_cost: float, transport_c
     if sellable_qty <= 0:
         raise ValueError("Sellable quantity must be greater than zero.")
 
+    wastage_pct = float((q_waste / q_raw) * Decimal("100"))
+    is_wastage_spike = wastage_pct > 7.0 or wastage_pct > (supplier_benchmark_pct + 2.0)
+
     avg_landed_cost = (total_cost / sellable_qty).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     total_graded_qty = sum(Decimal(str(q)) for q in grade_breakdown.values())
@@ -30,7 +29,6 @@ def calculate_reverse_bominflow(raw_cost: float, labour_cost: float, transport_c
     allocated_outputs = {}
     for grade, qty_val in grade_breakdown.items():
         q_grade = Decimal(str(qty_val))
-        # Proportionate allocation of total cost
         grade_cost = (total_cost * (q_grade / sellable_qty)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         allocated_outputs[grade] = {
             "qty": float(q_grade),
@@ -42,13 +40,12 @@ def calculate_reverse_bominflow(raw_cost: float, labour_cost: float, transport_c
         "total_landed_cost": float(total_cost),
         "sellable_qty": float(sellable_qty),
         "avg_landed_cost": float(avg_landed_cost),
+        "wastage_pct": round(wastage_pct, 2),
+        "is_wastage_spike": bool(is_wastage_spike),
         "grades": allocated_outputs
     }
 
 def simulate_profit(grade: str, qty: float, offer_price: float, avg_landed_cost: float):
-    """
-    Simulates profit/loss for a live offer compared to landed cost.
-    """
     q = Decimal(str(qty))
     p_offer = Decimal(str(offer_price))
     c_landed = Decimal(str(avg_landed_cost))
@@ -71,4 +68,29 @@ def simulate_profit(grade: str, qty: float, offer_price: float, avg_landed_cost:
         "profit_per_kg": float(profit_per_kg.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
         "margin_pct": float(margin_pct.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
         "is_loss": bool(is_loss)
+    }
+
+def evaluate_credit_risk(customer_name: str, outstanding_due: float, credit_limit: float, repayment_velocity_days: float, proposed_credit_amount: float):
+    """
+    Dynamic Udhaar Credit Health Scoring & Risk Matrix.
+    Evaluates risk tier: SAFE, WARNING, HIGH_RISK.
+    """
+    total_projected_due = outstanding_due + proposed_credit_amount
+    utilization_pct = (total_projected_due / credit_limit) * 100 if credit_limit > 0 else 100
+
+    if utilization_pct > 90 or repayment_velocity_days > 20 or total_projected_due > credit_limit:
+        tier = "HIGH_RISK"
+        action = "BLOCK_OR_REQUIRE_CASH"
+    elif utilization_pct > 60 or repayment_velocity_days > 14:
+        tier = "WARNING"
+        action = "REQUIRE_OWNER_APPROVAL"
+    else:
+        tier = "SAFE"
+        action = "APPROVE"
+
+    return {
+        "customer_name": customer_name,
+        "risk_tier": tier,
+        "utilization_pct": round(utilization_pct, 1),
+        "action": action
     }

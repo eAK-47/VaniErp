@@ -7,9 +7,9 @@ import os
 import json
 
 from backend.db import init_db, get_db_connection
-from backend.costing_engine import calculate_reverse_bominflow, simulate_profit
+from backend.costing_engine import calculate_reverse_bominflow, simulate_profit, evaluate_credit_risk
 from backend.parser import parse_voice_transcript
-from backend.gst_export import generate_gstr1_json, validate_gstin
+from backend.gst_export import generate_gstr1_json, validate_gstin, inspect_gstr1_anomalies
 
 app = FastAPI(title="VaniERP", description="Malayalam Voice-First AI Business Co-Pilot for Indian Commodity Traders")
 
@@ -21,16 +21,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize database on startup
 @app.on_event("startup")
-on_startup():
+def on_startup():
     init_db()
-
-# --- API ROUTES ---
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "service": "VaniERP backend active"}
+    return {"status": "ok", "service": "VaniERP backend active (with Sentinel, Risk Matrix & Anomaly Inspector)"}
 
 @app.post("/api/parse-voice")
 def parse_voice(payload: dict = Body(...)):
@@ -70,14 +67,13 @@ def create_batch(payload: dict = Body(...)):
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Generate batch ID
         cursor.execute("SELECT COUNT(*) FROM batches")
         b_id = f"B10{cursor.fetchone()[0] + 1}"
 
         cursor.execute("""
-            INSERT INTO batches (id, commodity, raw_qty, raw_cost, labour_cost, transport_cost, wastage_qty, sellable_qty, avg_landed_cost, supplier_name, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (b_id, commodity, raw_qty, raw_cost, labour, transport, wastage, calc["sellable_qty"], calc["avg_landed_cost"], supplier, "COMMITTED"))
+            INSERT INTO batches (id, commodity, raw_qty, raw_cost, labour_cost, transport_cost, wastage_qty, sellable_qty, avg_landed_cost, supplier_name, wastage_spike_flag, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (b_id, commodity, raw_qty, raw_cost, labour, transport, wastage, calc["sellable_qty"], calc["avg_landed_cost"], supplier, 1 if calc["is_wastage_spike"] else 0, "COMMITTED"))
 
         for grade, g_data in calc["grades"].items():
             cursor.execute("""
@@ -126,6 +122,14 @@ def create_sale(payload: dict = Body(...)):
         conn = get_db_connection()
         cursor = conn.cursor()
 
+        # Fetch customer credit profile for risk evaluation
+        cust_row = cursor.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone()
+        if cust_row:
+            risk_eval = evaluate_credit_risk(cust_row["name"], cust_row["outstanding_due"], cust_row["credit_limit"], cust_row["repayment_velocity_days"], credit_amount)
+            if risk_eval["risk_tier"] == "HIGH_RISK" and credit_amount > 0:
+                conn.close()
+                raise HTTPException(status_code=400, detail=f"High Risk Credit Block: {cust_row['name']} has exceeded credit risk threshold ({risk_eval['utilization_pct']}% utilization). Cash payment required.")
+
         cursor.execute("SELECT COUNT(*) FROM sales")
         sale_id = f"S10{cursor.fetchone()[0] + 1}"
 
@@ -141,6 +145,8 @@ def create_sale(payload: dict = Body(...)):
         conn.close()
 
         return {"status": "success", "sale_id": sale_id, "total_amount": total_amount, "credit_amount": credit_amount}
+    except HTTPException as he:
+        raise he
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Mic, Send, AlertTriangle, CheckCircle, RefreshCw, FileText, DollarSign, Package, ShieldAlert, PhoneCall } from 'lucide-react';
+import { Mic, Send, AlertTriangle, CheckCircle, RefreshCw, FileText, DollarSign, Package, ShieldAlert, PhoneCall, Activity, AlertOctagon } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('batches');
@@ -9,7 +9,6 @@ export default function App() {
   const [auditLog, setAuditLog] = useState([]);
   const [gstr1, setGstr1] = useState(null);
   
-  // Voice simulation state
   const [transcript, setTranscript] = useState('');
   const [parserResult, setParserResult] = useState(null);
   const [isListening, setIsListening] = useState(false);
@@ -82,26 +81,35 @@ export default function App() {
           grade_b: slots.grade_b || 35
         })
       });
-      setNotification("Batch successfully committed!");
+      setNotification("Batch successfully committed with Sentinel Audit!");
       setParserResult(null);
       setTranscript('');
       fetchData();
     } else if (parserResult.intent === 'SALE') {
       const slots = parserResult.slots;
       const cust = customers.find(c => c.name.toLowerCase().includes(slots.customer?.toLowerCase() || '')) || customers[0];
-      await fetch('/api/sales', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customer_id: cust ? cust.id : 1,
-          batch_id: 'B103',
-          grade: slots.grade || 'Grade B',
-          qty: slots.qty || 10,
-          unit_price: slots.unit_price || 580,
-          cash_received: slots.payment_mode === 'cash' ? (slots.qty || 10) * (slots.unit_price || 580) : 0
-        })
-      });
-      setNotification("Sale successfully recorded & udhaar updated!");
+      try {
+        const resp = await fetch('/api/sales', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customer_id: cust ? cust.id : 1,
+            batch_id: 'B103',
+            grade: slots.grade || 'Grade B',
+            qty: slots.qty || 10,
+            unit_price: slots.unit_price || 580,
+            cash_received: slots.payment_mode === 'cash' ? (slots.qty || 10) * (slots.unit_price || 580) : 0
+          })
+        });
+        const d = await resp.json();
+        if (!resp.ok) {
+          alert(d.detail || "Credit Risk Blocked");
+          return;
+        }
+        setNotification("Sale committed & Credit Matrix updated!");
+      } catch (err) {
+        alert("Credit Risk restriction triggered.");
+      }
       setParserResult(null);
       setTranscript('');
       fetchData();
@@ -122,7 +130,7 @@ export default function App() {
           <h1 className="font-bold text-lg tracking-wide text-emerald-400">Vani<span className="text-white">ERP</span></h1>
         </div>
         <div className="flex items-center space-x-2">
-          <span className="text-xs bg-emerald-950 text-emerald-300 px-2 py-1 rounded-full border border-emerald-800 font-medium">Online (Sync Active)</span>
+          <span className="text-xs bg-emerald-950 text-emerald-300 px-2 py-1 rounded-full border border-emerald-800 font-medium">Enterprise Pro</span>
           <span className="text-xs bg-gray-800 text-gray-300 px-2 py-1 rounded-full">Manglish</span>
         </div>
       </header>
@@ -145,11 +153,11 @@ export default function App() {
       <div className="bg-gray-900/60 p-2.5 border-b border-gray-800 overflow-x-auto flex space-x-2">
         <button onClick={() => simulateSampleVoice("Innu 100 kilo manjal 50000 roopakku vaangi; 60 kilo Grade A, 35 kilo Grade B, 5 kilo waste; labour 2000")}
           className="text-xs bg-gray-800 hover:bg-emerald-900 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700 whitespace-nowrap flex-shrink-0 transition">
-          🎙️ Dictate Intake
+          🎙️ Dictate Intake (Sentinel)
         </button>
         <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu 10 box Grade B koduthu ₹580 rate")}
           className="text-xs bg-gray-800 hover:bg-emerald-900 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700 whitespace-nowrap flex-shrink-0 transition">
-          🎙️ Dictate Sale
+          🎙️ Dictate Sale (Risk Matrix)
         </button>
         <button onClick={() => simulateSampleVoice("20 kilo Grade B ₹510-nu koduthaal profit ethra?")}
           className="text-xs bg-gray-800 hover:bg-emerald-900 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700 whitespace-nowrap flex-shrink-0 transition">
@@ -179,13 +187,13 @@ export default function App() {
           </div>
         )}
 
-        {/* Tab 1: Batches (Reverse BOM) */}
+        {/* Tab 1: Batches & Wastage Sentinel */}
         {activeTab === 'batches' && (
           <div className="space-y-3">
             <div className="flex justify-between items-center">
               <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wider flex items-center space-x-1.5">
                 <Package className="w-4 h-4 text-emerald-400" />
-                <span>Active Batches (Reverse BOM)</span>
+                <span>Batches & Wastage Sentinel</span>
               </h2>
               <span className="text-xs text-gray-400">{batches.length} batches</span>
             </div>
@@ -194,7 +202,14 @@ export default function App() {
               <div key={b.id} className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-2.5 shadow">
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-900">{b.id}</span>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-900">{b.id}</span>
+                      {b.wastage_spike_flag === 1 && (
+                        <span className="text-[10px] bg-rose-950 text-rose-300 px-2 py-0.5 rounded border border-rose-800 flex items-center space-x-1">
+                          <AlertOctagon className="w-3 h-3" /> <span>Wastage Spike!</span>
+                        </span>
+                      )}
+                    </div>
                     <h3 className="text-base font-bold text-white mt-1">{b.commodity}</h3>
                   </div>
                   <div className="text-right">
@@ -214,7 +229,7 @@ export default function App() {
                   </div>
                   <div>
                     <span className="text-gray-400 block">Wastage</span>
-                    <span className="font-bold text-rose-400">{b.wastage_qty} kg</span>
+                    <span className="font-bold text-rose-400">{b.wastage_qty} kg ({((b.wastage_qty/b.raw_qty)*100).toFixed(1)}%)</span>
                   </div>
                 </div>
 
@@ -232,27 +247,40 @@ export default function App() {
           </div>
         )}
 
-        {/* Tab 2: Sales & Udhaar */}
+        {/* Tab 2: Sales & Credit Risk Matrix */}
         {activeTab === 'sales' && (
           <div className="space-y-3">
             <div className="flex justify-between items-center">
               <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wider flex items-center space-x-1.5">
                 <DollarSign className="w-4 h-4 text-emerald-400" />
-                <span>Customer Ledgers & Udhaar</span>
+                <span>Credit Health & Risk Matrix</span>
               </h2>
             </div>
 
-            {/* Customers & Overdue Balances */}
+            {/* Customers & Risk Badges */}
             <div className="grid grid-cols-2 gap-2">
               {customers.map(c => (
-                <div key={c.id} className="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-1">
-                  <h3 className="text-xs font-bold text-white">{c.name}</h3>
+                <div key={c.id} className="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-1.5">
+                  <div className="flex justify-between items-start">
+                    <h3 className="text-xs font-bold text-white">{c.name}</h3>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                      c.risk_tier === 'HIGH_RISK' ? 'bg-rose-950 text-rose-400 border border-rose-800' :
+                      c.risk_tier === 'WARNING' ? 'bg-amber-950 text-amber-400 border border-amber-800' :
+                      'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                    }`}>
+                      {c.risk_tier === 'HIGH_RISK' ? '🔴 High Risk' : c.risk_tier === 'WARNING' ? '🟡 Warning' : '🟢 Safe'}
+                    </span>
+                  </div>
                   <span className="text-[10px] text-gray-400 block">{c.location}</span>
-                  <div className="pt-1 flex justify-between items-center">
-                    <span className="text-[10px] text-gray-400">Due:</span>
-                    <span className={`text-xs font-bold ${c.outstanding_due > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  <div className="pt-1 flex justify-between items-center text-xs">
+                    <span className="text-gray-400">Due:</span>
+                    <span className={`font-bold ${c.outstanding_due > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
                       ₹{c.outstanding_due}
                     </span>
+                  </div>
+                  <div className="flex justify-between items-center text-[10px] text-gray-400">
+                    <span>Velocity:</span>
+                    <span>{c.repayment_velocity_days} days avg</span>
                   </div>
                   {c.outstanding_due > 0 && (
                     <a href={`https://wa.me/${c.phone?.replace('+', '')}?text=Hello%20${encodeURIComponent(c.name)},%20gentle%20reminder%20for%20outstanding%20balance%20of%20₹${c.outstanding_due}%20via%20VaniERP.`}
@@ -286,67 +314,58 @@ export default function App() {
           </div>
         )}
 
-        {/* Tab 3: Alerts & GST */}
+        {/* Tab 3: CA Anomaly Inspector & GST */}
         {activeTab === 'alerts' && (
           <div className="space-y-3">
             <h2 className="text-sm font-bold text-gray-300 uppercase tracking-wider flex items-center space-x-1.5">
               <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>Proactive Intelligence & GST Export</span>
+              <span>CA-Ready GSTR-1 Anomaly Inspector</span>
             </h2>
 
-            {/* Proactive Alert Cards */}
-            <div className="bg-amber-950/30 border border-amber-900/60 rounded-xl p-3.5 space-y-1.5">
-              <div className="flex items-center space-x-2 text-amber-400 font-bold text-xs">
-                <AlertTriangle className="w-4 h-4" />
-                <span>Wastage Spike Detected</span>
-              </div>
-              <p className="text-xs text-gray-300">Batch B103 recorded 5% wastage (above 3.2% historical average across 3 batches).</p>
-            </div>
+            {/* Anomaly Summary Card */}
+            {gstr1 && gstr1.anomaly_inspector && (
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-gray-300 uppercase">Audit Status</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                    gstr1.anomaly_inspector.total_anomalies > 0 ? 'bg-amber-950 text-amber-300 border border-amber-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                  }`}>
+                    {gstr1.anomaly_inspector.ca_status}
+                  </span>
+                </div>
 
-            <div className="bg-rose-950/30 border border-rose-900/60 rounded-xl p-3.5 space-y-1.5">
-              <div className="flex items-center space-x-2 text-rose-400 font-bold text-xs">
-                <ShieldAlert className="w-4 h-4" />
-                <span>Overdue Credit Warning</span>
-              </div>
-              <p className="text-xs text-gray-300">Ramesh Kollam has ₹18,000 overdue past 14 days credit cycle.</p>
-            </div>
-
-            {/* GSTR-1 JSON Export Card */}
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-gray-300 uppercase">GSTR-1 JSON Builder</span>
-                <span className="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800">Export Ready, Not Filed</span>
-              </div>
-              {gstr1 && (
                 <div className="space-y-2 text-xs bg-gray-950 p-3 rounded-lg border border-gray-800">
                   <div className="flex justify-between">
-                    <span className="text-gray-400">Filer GSTIN:</span>
-                    <span className="text-white font-mono">{gstr1.gstin_filer}</span>
+                    <span className="text-gray-400">Total Anomalies:</span>
+                    <span className="text-amber-400 font-bold">{gstr1.anomaly_inspector.total_anomalies}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-400">Return Period:</span>
-                    <span className="text-white font-mono">{gstr1.return_period}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Total Invoices:</span>
-                    <span className="text-emerald-400 font-bold">{gstr1.total_invoice_count}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Taxable Value:</span>
+                    <span className="text-gray-400">Total Taxable Value:</span>
                     <span className="text-emerald-400 font-bold">₹{gstr1.total_taxable_value}</span>
                   </div>
                 </div>
-              )}
-              <button onClick={() => {
-                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gstr1, null, 2));
-                const dlAnchorElem = document.createElement('a');
-                dlAnchorElem.setAttribute("href", dataStr);
-                dlAnchorElem.setAttribute("download", "gstr1_export.json");
-                dlAnchorElem.click();
-              }} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition flex items-center justify-center space-x-1.5">
-                <FileText className="w-4 h-4" /> <span>Download GSTR-1 JSON</span>
-              </button>
-            </div>
+
+                {gstr1.anomaly_inspector.anomalies.map((anom, idx) => (
+                  <div key={idx} className="bg-amber-950/30 border border-amber-900/60 p-2.5 rounded-lg text-xs space-y-1">
+                    <div className="flex items-center space-x-1.5 text-amber-400 font-bold">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>{anom.type} ({anom.invoice_id})</span>
+                    </div>
+                    <p className="text-gray-300 text-[11px]">{anom.message}</p>
+                  </div>
+                ))}
+
+                <button onClick={() => {
+                  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gstr1, null, 2));
+                  const dlAnchorElem = document.createElement('a');
+                  dlAnchorElem.setAttribute("href", dataStr);
+                  dlAnchorElem.setAttribute("download", "gstr1_ca_export.json");
+                  dlAnchorElem.click();
+                }} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition flex items-center justify-center space-x-1.5">
+                  <FileText className="w-4 h-4" /> <span>Download CA-Ready GSTR-1 JSON</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -358,7 +377,7 @@ export default function App() {
             type="text"
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Dictate in Malayalam/Manglish (e.g. 100 kg manjal...)"
+            placeholder="Dictate in Malayalam/Manglish..."
             className="flex-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
           />
           <button
@@ -401,7 +420,7 @@ export default function App() {
         </button>
         <button onClick={() => setActiveTab('alerts')} className={`flex flex-col items-center space-y-0.5 text-xs ${activeTab === 'alerts' ? 'text-emerald-400 font-bold' : 'text-gray-400'}`}>
           <ShieldAlert className="w-5 h-5" />
-          <span>Alerts & GST</span>
+          <span>CA & GST</span>
         </button>
       </nav>
     </div>

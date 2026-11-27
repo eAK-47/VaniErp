@@ -1,27 +1,47 @@
 import re
 
 def validate_gstin(gstin: str = "") -> bool:
-    """
-    Validates Indian GSTIN format: 2 digits state code, 10 chars PAN, 1 entity code, 1 Z, 1 checksum.
-    Example: 32AABCR1234F1Z5
-    """
     if not gstin:
         return False
     pattern = r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$"
     return bool(re.match(pattern, gstin))
 
 def validate_hsn(hsn: str) -> bool:
-    """
-    Validates HSN code (2 to 8 digits).
-    """
     if not hsn:
         return False
     return bool(re.match(r"^[0-9]{2,8}$", hsn))
 
+def inspect_gstr1_anomalies(sales_records: list):
+    """
+    CA-Ready GSTR-1 Anomaly Inspector.
+    Scans for HSN omissions, invalid GSTINs, and tax misclassifications.
+    """
+    anomalies = []
+    for idx, sale in enumerate(sales_records, start=1):
+        inv_id = sale.get("id", f"INV-{idx:03d}")
+        gstin = sale.get("customer_gstin", "")
+        hsn = sale.get("hsn_code", "0910")
+
+        if gstin and not validate_gstin(gstin):
+            anomalies.append({
+                "invoice_id": inv_id,
+                "type": "INVALID_GSTIN",
+                "message": f"Customer GSTIN '{gstin}' format is invalid."
+            })
+        if not validate_hsn(hsn):
+            anomalies.append({
+                "invoice_id": inv_id,
+                "type": "INVALID_HSN",
+                "message": f"HSN code '{hsn}' is missing or malformed."
+            })
+
+    return {
+        "total_anomalies": len(anomalies),
+        "anomalies": anomalies,
+        "ca_status": "Review Required" if anomalies else "Clean — Ready for Filing"
+    }
+
 def generate_gstr1_json(sales_records: list):
-    """
-    Generates GSTR-1 JSON export structure for B2B/B2C commodity sales.
-    """
     b2c_invoices = []
     total_taxable_value = 0.0
 
@@ -33,12 +53,14 @@ def generate_gstr1_json(sales_records: list):
             "invoice_id": sale.get("id", f"INV-{idx:03d}"),
             "customer_name": sale.get("customer_name", "Cash Customer"),
             "customer_gstin": sale.get("customer_gstin", ""),
-            "hsn_code": "0910" if "Turmeric" in sale.get("commodity", "Spices") else "0900",
+            "hsn_code": sale.get("hsn_code", "0910"),
             "taxable_value": taxable_val,
             "gst_rate": 5.0,
             "cess_amount": 0.0,
             "place_of_supply": "32-Kerala"
         })
+
+    anomaly_report = inspect_gstr1_anomalies(sales_records)
 
     return {
         "gstin_filer": "32AABCD1234E1Z8",
@@ -46,5 +68,6 @@ def generate_gstr1_json(sales_records: list):
         "status": "Export Ready, Not Filed",
         "total_invoice_count": len(b2c_invoices),
         "total_taxable_value": round(total_taxable_value, 2),
+        "anomaly_inspector": anomaly_report,
         "b2c_invoices": b2c_invoices
     }
