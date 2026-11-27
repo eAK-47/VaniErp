@@ -14,7 +14,7 @@ def validate_hsn(hsn: str) -> bool:
 def inspect_gstr1_anomalies(sales_records: list):
     """
     CA-Ready GSTR-1 Anomaly Inspector.
-    Scans for HSN omissions, invalid GSTINs, and tax misclassifications.
+    Scans for HSN omissions, invalid GSTINs, and state code mismatches (Kerala state code 32).
     """
     anomalies = []
     for idx, sale in enumerate(sales_records, start=1):
@@ -28,6 +28,13 @@ def inspect_gstr1_anomalies(sales_records: list):
                 "type": "INVALID_GSTIN",
                 "message": f"Customer GSTIN '{gstin}' format is invalid."
             })
+        elif gstin and not gstin.startswith("32"):
+            anomalies.append({
+                "invoice_id": inv_id,
+                "type": "STATE_CODE_MISMATCH",
+                "message": f"GSTIN '{gstin}' state code is not Kerala (32)."
+            })
+
         if not validate_hsn(hsn):
             anomalies.append({
                 "invoice_id": inv_id,
