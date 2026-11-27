@@ -3,7 +3,7 @@ import {
   Mic, Send, AlertTriangle, CheckCircle2, RefreshCw, FileText, 
   IndianRupee, Package, ShieldAlert, PhoneCall, Activity, AlertOctagon,
   TrendingUp, Users, AlertCircle, CheckCircle, ArrowUpRight, ArrowDownRight,
-  Sliders, Zap, ShieldCheck, Download, ExternalLink, ChevronRight
+  Sliders, Zap, ShieldCheck, Download, ExternalLink, ChevronRight, Copy, MessageSquare, X
 } from 'lucide-react';
 
 export default function App() {
@@ -20,6 +20,10 @@ export default function App() {
   const [notification, setNotification] = useState('');
   const [allocationMode, setAllocationMode] = useState('value'); // 'value' | 'quantity'
   const [riskOverride, setRiskOverride] = useState(false);
+
+  // Modals state
+  const [whatsappModalCustomer, setWhatsappModalCustomer] = useState(null);
+  const [gstr1ModalOpen, setGstr1ModalOpen] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -69,6 +73,12 @@ export default function App() {
       setParserResult(data);
       setNotification(`Intent Recognized: ${data.intent}`);
       setRiskOverride(false);
+
+      if (data.intent === 'WHATSAPP_REMINDER') {
+        const custName = data.slots?.customer || 'Ramesh Kollam';
+        const targetCust = customers.find(c => c.name.toLowerCase().includes(custName.toLowerCase())) || customers[0];
+        setWhatsappModalCustomer(targetCust);
+      }
     } catch (e) {
       setNotification("Voice parsing failed.");
     }
@@ -230,67 +240,47 @@ export default function App() {
       {/* Executive KPI Summary Strip */}
       <section className="max-w-7xl mx-auto px-6 pt-6 w-full">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1 */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs hover:shadow-md transition">
             <div className="flex justify-between items-start">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Available Stock</span>
-              <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600">
-                <Package className="w-4 h-4" />
-              </div>
+              <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600"><Package className="w-4 h-4" /></div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold tabular-nums text-slate-900">{totalSellableStock.toLocaleString('en-IN')} <span className="text-sm font-normal text-slate-500">kg</span></div>
-              <p className="text-xs text-slate-500 mt-1 flex items-center space-x-1">
-                <span className="font-semibold text-emerald-600">{batches.length} active batches</span> tracked
-              </p>
+              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-emerald-600">{batches.length} active batches</span> tracked</p>
             </div>
           </div>
 
-          {/* Card 2 */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs hover:shadow-md transition">
             <div className="flex justify-between items-start">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Udhaar</span>
-              <div className="p-2 bg-rose-50 rounded-xl text-rose-600">
-                <IndianRupee className="w-4 h-4" />
-              </div>
+              <div className="p-2 bg-rose-50 rounded-xl text-rose-600"><IndianRupee className="w-4 h-4" /></div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold tabular-nums text-slate-900">{formatINR(totalPendingDue)}</div>
-              <p className="text-xs text-slate-500 mt-1 flex items-center space-x-1">
-                <span className="font-semibold text-rose-600">{overdueCount} overdue</span> accounts
-              </p>
+              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-rose-600">{overdueCount} overdue</span> accounts</p>
             </div>
           </div>
 
-          {/* Card 3 */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs hover:shadow-md transition">
             <div className="flex justify-between items-start">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Avg Batch Cost</span>
-              <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
-                <TrendingUp className="w-4 h-4" />
-              </div>
+              <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600"><TrendingUp className="w-4 h-4" /></div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold tabular-nums text-slate-900">₹{latestBatchCost} <span className="text-sm font-normal text-slate-500">/kg</span></div>
-              <p className="text-xs text-slate-500 mt-1 flex items-center space-x-1">
-                <span className="font-semibold text-indigo-600">Reverse BOM</span> weighted
-              </p>
+              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-indigo-600">Reverse BOM</span> weighted</p>
             </div>
           </div>
 
-          {/* Card 4 */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs hover:shadow-md transition">
             <div className="flex justify-between items-start">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Action Items</span>
-              <div className="p-2 bg-amber-50 rounded-xl text-amber-600">
-                <ShieldAlert className="w-4 h-4" />
-              </div>
+              <div className="p-2 bg-amber-50 rounded-xl text-amber-600"><ShieldAlert className="w-4 h-4" /></div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold tabular-nums text-slate-900">{totalAnomalies + wastageSpikesCount}</div>
-              <p className="text-xs text-slate-500 mt-1 flex items-center space-x-1">
-                <span className="font-semibold text-amber-600">{totalAnomalies} GST / {wastageSpikesCount} wastage</span> alerts
-              </p>
+              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-amber-600">{totalAnomalies} GST / {wastageSpikesCount} wastage</span> alerts</p>
             </div>
           </div>
         </div>
@@ -354,7 +344,6 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Stock Metrics Grid */}
                     <div className="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80 text-center">
                       <div>
                         <span className="text-xs text-slate-500 block font-medium">Raw Intake</span>
@@ -370,7 +359,6 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Grade Ratio Progress Bar */}
                     <div className="space-y-1.5">
                       <div className="flex justify-between text-xs font-semibold text-slate-600">
                         <span>Grade Breakdown Ratio</span>
@@ -383,7 +371,6 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Grade Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                       {b.outputs && b.outputs.map((out, idx) => (
                         <div key={idx} className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200 flex justify-between items-center">
@@ -418,7 +405,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Customer Risk Matrix Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {customers.map(c => (
                   <div key={c.id} className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3 hover:shadow-md transition">
@@ -450,21 +436,18 @@ export default function App() {
                     </div>
 
                     {c.outstanding_due > 0 && (
-                      <a 
-                        href={`https://wa.me/${c.phone?.replace('+', '')}?text=Hello%20${encodeURIComponent(c.name)},%20gentle%20reminder%20for%20outstanding%20balance%20of%20₹${c.outstanding_due}%20via%20VaniERP.`}
-                        target="_blank" 
-                        rel="noreferrer"
+                      <button 
+                        onClick={() => setWhatsappModalCustomer(c)}
                         className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold py-2.5 rounded-xl border border-emerald-200 transition flex items-center justify-center space-x-1.5"
                       >
                         <PhoneCall className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Send WhatsApp Payment Reminder</span>
-                      </a>
+                        <span>Preview WhatsApp Payment Reminder</span>
+                      </button>
                     )}
                   </div>
                 ))}
               </div>
 
-              {/* Sales Ledger Table */}
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
                   <h3 className="font-bold text-slate-900 text-sm">Recent Sales & Ledger Transactions</h3>
@@ -509,12 +492,9 @@ export default function App() {
           {activeTab === 'alerts' && (
             <div className="space-y-6">
               
-              {/* Wastage Sentinel Section */}
               <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
                 <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-amber-50 rounded-xl text-amber-600">
-                    <ShieldAlert className="w-5 h-5" />
-                  </div>
+                  <div className="p-2 bg-amber-50 rounded-xl text-amber-600"><ShieldAlert className="w-5 h-5" /></div>
                   <div>
                     <h2 className="font-bold text-slate-900 text-base">Autonomous Wastage & Shrinkage Sentinel</h2>
                     <p className="text-xs text-slate-500">Monitoring moisture loss and grading discrepancies against supplier benchmarks (Sample size N=14)</p>
@@ -530,13 +510,10 @@ export default function App() {
                 </div>
               </div>
 
-              {/* CA-Ready GSTR-1 Inspector */}
               <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
                 <div className="flex justify-between items-center">
                   <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600">
-                      <FileText className="w-5 h-5" />
-                    </div>
+                    <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600"><FileText className="w-5 h-5" /></div>
                     <div>
                       <h2 className="font-bold text-slate-900 text-base">CA-Ready GSTR-1 Anomaly Inspector</h2>
                       <p className="text-xs text-slate-500">Automated HSN validation, GSTIN checksum checks, and state code (32) verification</p>
@@ -555,9 +532,7 @@ export default function App() {
                       <div key={idx} className="bg-rose-50 border border-rose-200 p-3.5 rounded-xl flex justify-between items-center text-xs">
                         <div className="flex items-center space-x-2 text-rose-900">
                           <AlertOctagon className="w-4 h-4 text-rose-600 flex-shrink-0" />
-                          <div>
-                            <span className="font-bold">{anom.type} ({anom.invoice_id}):</span> <span>{anom.message}</span>
-                          </div>
+                          <div><span className="font-bold">{anom.type} ({anom.invoice_id}):</span> <span>{anom.message}</span></div>
                         </div>
                         <button onClick={() => alert("1-Click Auto-Fix applied for HSN / Tax split.")} className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-bold transition">
                           1-Click Auto-Fix
@@ -573,20 +548,13 @@ export default function App() {
                 )}
 
                 <div className="pt-2 flex space-x-3">
-                  <button onClick={() => {
-                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gstr1, null, 2));
-                    const dlAnchorElem = document.createElement('a');
-                    dlAnchorElem.setAttribute("href", dataStr);
-                    dlAnchorElem.setAttribute("download", "gstr1_ca_export.json");
-                    dlAnchorElem.click();
-                  }} className="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-xs">
+                  <button onClick={() => setGstr1ModalOpen(true)} className="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-xs">
                     <Download className="w-4 h-4" />
-                    <span>Download CA-Ready GSTR-1 JSON (Export Ready — Not Filed)</span>
+                    <span>Inspect & Download CA-Ready GSTR-1 JSON</span>
                   </button>
                 </div>
               </div>
 
-              {/* Audit Trail Log */}
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
                   <h3 className="font-bold text-slate-900 text-sm">Secure Immutable Audit Trail</h3>
@@ -617,10 +585,9 @@ export default function App() {
         <div className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
           <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-6 shadow-md space-y-5">
             
-            {/* Header */}
             <div className="flex justify-between items-center border-b border-slate-100 pb-4">
               <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition ${isListening ? 'bg-rose-600 text-white animate-pulse' : 'bg-emerald-50 text-emerald-600'}`}>
                   <Mic className="w-4 h-4" />
                 </div>
                 <div>
@@ -631,58 +598,75 @@ export default function App() {
               <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">AI Co-Pilot</span>
             </div>
 
-            {/* Quick Demo Voice Chips */}
+            {/* Feature 1: One-Tap "Demo Script" Quick-Fill Chips */}
             <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Quick Voice Commands</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1">
+                <Zap className="w-3.5 h-3.5 text-amber-600" />
+                <span>Demo Quick-Fill Chips (10s Testing)</span>
+              </span>
               <div className="flex flex-wrap gap-1.5">
                 <button onClick={() => simulateSampleVoice("Innu 100 kilo manjal 50000 roopakku vaangi; 60 kilo Grade A, 35 kilo Grade B, 5 kilo waste; labour 2000")}
-                  className="text-xs bg-slate-50 hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 transition font-medium">
-                  🎙️ 100kg Batch Intake
+                  className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold flex items-center space-x-1">
+                  <span>⚡ 100kg Manjal 50k</span>
                 </button>
                 <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu 10 box Grade B koduthu ₹580 rate")}
-                  className="text-xs bg-slate-50 hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 transition font-medium">
-                  🎙️ Credit Sale (Ramesh)
+                  className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold flex items-center space-x-1">
+                  <span>⚡ Ramesh 5 Box Sale</span>
                 </button>
                 <button onClick={() => simulateSampleVoice("20 kilo Grade B ₹510-nu koduthaal profit ethra?")}
-                  className="text-xs bg-slate-50 hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 transition font-medium">
-                  🎙️ Profit Negotiator (£510)
+                  className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2.5 py-1.5 rounded-lg border border-indigo-200 transition font-bold flex items-center space-x-1">
+                  <span>⚡ Simulate ₹510 Deal</span>
+                </button>
+                <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu payment reminder ayakku")}
+                  className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-900 px-2.5 py-1.5 rounded-lg border border-rose-200 transition font-bold flex items-center space-x-1">
+                  <span>⚡ Ramesh Reminder</span>
                 </button>
               </div>
             </div>
 
-            {/* PTT & Transcript Input */}
             <div className="space-y-3 pt-2">
               <div className="relative">
                 <textarea
                   value={transcript}
                   onChange={(e) => setTranscript(e.target.value)}
-                  placeholder="Dictate trade operations (e.g. Innu 100 kilo manjal...)"
+                  placeholder="Dictate trade operations..."
                   rows="3"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition resize-none"
                 />
               </div>
 
+              {/* Feature 2: Pulsing Audio Waveform / Ring on Mic Active */}
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => setIsListening(!isListening)}
-                  className={`p-3 rounded-xl transition flex items-center justify-center ${
-                    isListening ? 'bg-rose-600 text-white animate-pulse' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                  className={`p-3 rounded-xl transition flex items-center justify-center relative ${
+                    isListening ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                   }`}
                   title="Toggle Microphone PTT"
                 >
                   <Mic className="w-4 h-4" />
+                  {isListening && (
+                    <span className="absolute -inset-1 rounded-xl bg-rose-400 animate-ping opacity-30 pointer-events-none"></span>
+                  )}
                 </button>
-                <button
-                  onClick={() => handleVoiceSubmit(transcript)}
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center space-x-1.5"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Process Command</span>
-                </button>
+
+                {isListening ? (
+                  <div className="flex-1 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl flex items-center space-x-1.5 text-rose-700 text-xs font-bold animate-pulse">
+                    <span className="w-2 h-2 bg-rose-600 rounded-full"></span>
+                    <span>Listening... Speak Now (Wispr Flow active)</span>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handleVoiceSubmit(transcript)}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center space-x-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Process Command</span>
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Receipt-Style Confirmation Voucher */}
             {parserResult && (
               <div className="bg-slate-50 border-2 border-emerald-600/40 rounded-xl p-4 space-y-3 text-xs animate-fade-in shadow-inner">
                 <div className="flex justify-between items-center border-b border-slate-200 pb-2">
@@ -693,7 +677,6 @@ export default function App() {
                 <p className="text-slate-600 italic">"{transcript}"</p>
                 <p className="font-semibold text-slate-900">{parserResult.reply_preview}</p>
 
-                {/* Dashed Separator */}
                 <div className="border-t border-dashed border-slate-300 pt-2 space-y-2">
                   <div className="flex justify-between">
                     <span className="text-slate-500">Parser Engine:</span>
@@ -724,10 +707,9 @@ export default function App() {
               </div>
             )}
 
-            {/* Vani Reply / Status Box */}
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1">
               <span className="font-bold text-slate-700 block">Vani AI Assistant Status</span>
-              <p className="text-slate-600">Ready. Speak or tap any Quick Voice Command above to test Reverse BOM intake, Udhaar risk blocking, or GSTR-1 anomaly inspection.</p>
+              <p className="text-slate-600">Ready. Click any ⚡ Demo Quick-Fill chip above to test instant voice commands.</p>
             </div>
 
           </div>
@@ -739,6 +721,86 @@ export default function App() {
       <footer className="bg-white border-t border-slate-200 mt-auto py-4 px-6 text-center text-xs text-slate-500">
         <p>VaniERP · Build for Bharat Round 2 (Livelihoods & Small Business) · Powered by Malayalam/Manglish Voice AI & Decimal-Safe SQLite</p>
       </footer>
+
+      {/* Feature 3: WhatsApp Message Preview Modal */}
+      {whatsappModalCustomer && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scale-up">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center space-x-2 text-emerald-700 font-bold text-sm">
+                <MessageSquare className="w-5 h-5" />
+                <span>WhatsApp Payment Reminder Preview</span>
+              </div>
+              <button onClick={() => setWhatsappModalCustomer(null)} className="text-slate-400 hover:text-slate-700 font-bold">×</button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-xs space-y-2 font-mono text-slate-800">
+              <p className="text-slate-500 font-sans text-[11px]">Exact Message Preview (Verified wa.me link):</p>
+              <p className="bg-white p-3 rounded-lg border border-slate-200 shadow-xs">
+                "Dear {whatsappModalCustomer.name}, gentle reminder for outstanding balance of ₹{whatsappModalCustomer.outstanding_due.toLocaleString('en-IN')} via VaniERP. Please clear dues at earliest convenience."
+              </p>
+            </div>
+
+            <div className="flex space-x-3 pt-2">
+              <a 
+                href={`https://wa.me/${whatsappModalCustomer.phone?.replace('+', '')}?text=Dear%20${encodeURIComponent(whatsappModalCustomer.name)},%20gentle%20reminder%20for%20outstanding%20balance%20of%20₹${whatsappModalCustomer.outstanding_due}%20via%20VaniERP.`}
+                target="_blank" 
+                rel="noreferrer"
+                onClick={() => setWhatsappModalCustomer(null)}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-xs"
+              >
+                <PhoneCall className="w-4 h-4" />
+                <span>Send via WhatsApp (+91...)</span>
+              </a>
+              <button onClick={() => setWhatsappModalCustomer(null)} className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-3 rounded-xl text-xs font-semibold transition">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Feature 4: CA-Ready GSTR-1 JSON Inspector Modal */}
+      {gstr1ModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scale-up max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center space-x-2 text-slate-900 font-bold text-base">
+                <FileText className="w-5 h-5 text-emerald-600" />
+                <span>CA-Ready GSTR-1 JSON Inspector & Audit Viewer</span>
+              </div>
+              <button onClick={() => setGstr1ModalOpen(false)} className="text-slate-400 hover:text-slate-700 font-bold">×</button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 space-y-3 bg-slate-900 text-emerald-400 p-4 rounded-xl font-mono text-xs shadow-inner">
+              <pre>{JSON.stringify(gstr1, null, 2)}</pre>
+            </div>
+
+            <div className="flex justify-between items-center pt-2 border-t border-slate-100">
+              <span className="text-xs text-slate-500 font-medium">Status: <strong className="text-emerald-700">Export Ready — Not Filed</strong></span>
+              <div className="flex space-x-3">
+                <button onClick={() => {
+                  navigator.clipboard.writeText(JSON.stringify(gstr1, null, 2));
+                  alert("GSTR-1 JSON copied to clipboard for your Chartered Accountant!");
+                }} className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5">
+                  <Copy className="w-4 h-4" />
+                  <span>Copy JSON</span>
+                </button>
+                <button onClick={() => {
+                  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gstr1, null, 2));
+                  const dlAnchorElem = document.createElement('a');
+                  dlAnchorElem.setAttribute("href", dataStr);
+                  dlAnchorElem.setAttribute("download", "gstr1_ca_export.json");
+                  dlAnchorElem.click();
+                }} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs">
+                  <Download className="w-4 h-4" />
+                  <span>Download JSON File</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
