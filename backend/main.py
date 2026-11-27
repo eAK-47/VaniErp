@@ -122,7 +122,6 @@ def create_sale(payload: dict = Body(...)):
         conn = get_db_connection()
         cursor = conn.cursor()
 
-        # Fetch customer credit profile for risk evaluation
         cust_row = cursor.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone()
         if cust_row:
             risk_eval = evaluate_credit_risk(cust_row["name"], cust_row["outstanding_due"], cust_row["credit_limit"], cust_row["repayment_velocity_days"], credit_amount)
@@ -183,7 +182,8 @@ def get_audit_log():
     return {"audit_log": logs}
 
 # --- STATIC SPA SERVING ---
-STATIC_DIR = Path("/app/static")
+BASE_DIR = Path(__file__).resolve().parent.parent
+STATIC_DIR = Path("/app/static") if Path("/app/static").exists() else BASE_DIR / "frontend" / "dist"
 
 if STATIC_DIR.exists():
     @app.get("/assets/{file_path:path}")
