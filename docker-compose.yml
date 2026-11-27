@@ -1,0 +1,17 @@
+services:
+  vanierp:
+    build: .
+    container_name: vanierp-app
+    ports:
+      - "3000:3000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DATABASE_PATH=/app/data/vanierp.db
+      - PORT=3000
+    volumes:
+      - vanierp_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  vanierp_data:
