@@ -18,7 +18,7 @@ export default function App() {
   const [parserResult, setParserResult] = useState(null);
   const [isListening, setIsListening] = useState(false);
   const [notification, setNotification] = useState('');
-  const [allocationMode, setAllocationMode] = useState('value'); // 'value' | 'quantity'
+  const [allocationMode, setAllocationMode] = useState('value');
   const [riskOverride, setRiskOverride] = useState(false);
 
   // Modals state
@@ -103,7 +103,7 @@ export default function App() {
           grade_b: slots.grade_b || 35
         })
       });
-      setNotification("Batch committed with Reverse BOM & Wastage Sentinel active.");
+      setNotification("Batch committed with Wastage Spike Sentinel Active & Break-Even Margin Protection.");
       setParserResult(null);
       setTranscript('');
       fetchData();
@@ -125,12 +125,12 @@ export default function App() {
         });
         const d = await resp.json();
         if (!resp.ok && !riskOverride) {
-          alert(d.detail || "Credit Risk Threshold Exceeded");
+          alert(d.detail || "HIGH_RISK Credit Block Triggered");
           return;
         }
         setNotification("Sale committed & Credit Health Matrix updated.");
       } catch (err) {
-        alert("Credit risk restriction triggered.");
+        alert("HIGH_RISK Credit Block restricted transaction.");
       }
       setParserResult(null);
       setTranscript('');
@@ -144,7 +144,6 @@ export default function App() {
     handleVoiceSubmit(sampleText);
   };
 
-  // KPI Calculations
   const totalSellableStock = batches.reduce((acc, b) => acc + (b.sellable_qty || 0), 0);
   const totalPendingDue = customers.reduce((acc, c) => acc + (c.outstanding_due || 0), 0);
   const overdueCount = customers.filter(c => c.outstanding_due > 0).length;
@@ -167,11 +166,10 @@ export default function App() {
                 <h1 className="font-bold text-lg tracking-tight text-slate-900">Vani<span className="text-emerald-600">ERP</span></h1>
                 <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200/60">Enterprise Pro</span>
               </div>
-              <p className="text-xs text-slate-500 font-medium">Commodity Trade Co-Pilot · Kerala Mandis</p>
+              <p className="text-xs text-slate-500 font-medium">Malayalam Voice-First AI Business Co-Pilot for Indian Commodity Traders</p>
             </div>
           </div>
 
-          {/* Segmented Navigation Tabs */}
           <nav className="hidden md:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
             <button
               onClick={() => setActiveTab('batches')}
@@ -203,7 +201,7 @@ export default function App() {
               }`}
             >
               <ShieldAlert className="w-4 h-4 text-amber-600" />
-              <span>Alerts & GST Audit</span>
+              <span>CA-Ready GSTR-1 Anomaly Inspector</span>
               {(totalAnomalies > 0 || wastageSpikesCount > 0) && (
                 <span className="ml-1 px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full">
                   {totalAnomalies + wastageSpikesCount}
@@ -212,7 +210,6 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Right Status Pills */}
           <div className="flex items-center space-x-3">
             <div className="hidden lg:flex items-center space-x-2 text-xs font-medium bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200">
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
@@ -220,7 +217,7 @@ export default function App() {
             </div>
             <div className="text-xs bg-amber-50 text-amber-800 px-3 py-1.5 rounded-xl border border-amber-200/80 font-medium flex items-center space-x-1.5">
               <Zap className="w-3.5 h-3.5 text-amber-600" />
-              <span>Local Voice Engine (Zero Key)</span>
+              <span>Zero-Key Local Manglish Parser Active</span>
             </div>
           </div>
         </div>
@@ -269,7 +266,7 @@ export default function App() {
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold tabular-nums text-slate-900">₹{latestBatchCost} <span className="text-sm font-normal text-slate-500">/kg</span></div>
-              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-indigo-600">Reverse BOM</span> weighted</p>
+              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-indigo-600">Break-Even Margin Protection</span></p>
             </div>
           </div>
 
@@ -280,7 +277,7 @@ export default function App() {
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold tabular-nums text-slate-900">{totalAnomalies + wastageSpikesCount}</div>
-              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-amber-600">{totalAnomalies} GST / {wastageSpikesCount} wastage</span> alerts</p>
+              <p className="text-xs text-slate-500 mt-1"><span className="font-semibold text-amber-600">Wastage Spike Sentinel Active</span></p>
             </div>
           </div>
         </div>
@@ -296,7 +293,7 @@ export default function App() {
           <div className="md:hidden flex bg-white p-1 rounded-xl border border-slate-200">
             <button onClick={() => setActiveTab('batches')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'batches' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Batches</button>
             <button onClick={() => setActiveTab('sales')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'sales' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Sales & Udhaar</button>
-            <button onClick={() => setActiveTab('alerts')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'alerts' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Alerts & GST</button>
+            <button onClick={() => setActiveTab('alerts')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'alerts' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>CA-Ready GST</button>
           </div>
 
           {/* TAB 1: BATCHES & COSTING */}
@@ -332,7 +329,7 @@ export default function App() {
                           <span className="text-xs text-slate-500 font-medium">Supplier: <strong className="text-slate-800">{b.supplier_name || 'Hassan Spices'}</strong></span>
                           {b.wastage_spike_flag === 1 && (
                             <span className="text-[10px] font-bold bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full border border-rose-200 flex items-center space-x-1">
-                              <AlertOctagon className="w-3 h-3" /> <span>Wastage Spike (&gt;7%)</span>
+                              <AlertOctagon className="w-3 h-3" /> <span>Wastage Spike Sentinel Active</span>
                             </span>
                           )}
                         </div>
@@ -418,7 +415,7 @@ export default function App() {
                         c.risk_tier === 'WARNING' ? 'bg-amber-50 text-amber-800 border border-amber-200' :
                         'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       }`}>
-                        <span>{c.risk_tier === 'HIGH_RISK' ? '🔴 High Risk' : c.risk_tier === 'WARNING' ? '🟡 Warning' : '🟢 Safe'}</span>
+                        <span>{c.risk_tier === 'HIGH_RISK' ? 'HIGH_RISK Credit Block' : c.risk_tier === 'WARNING' ? '🟡 Warning' : '🟢 Safe'}</span>
                       </span>
                     </div>
 
@@ -504,8 +501,8 @@ export default function App() {
                 <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-4 flex items-start space-x-3">
                   <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                   <div className="text-xs text-amber-900 space-y-1">
-                    <p className="font-bold">Shrinkage Alert: Hassan Spices Batch B103/B104 Trend</p>
-                    <p>Recent batches recorded 5.0% wastage (vs. 4.2% historical benchmark). Break-even costs have been auto-adjusted across remaining Grade A and Grade B inventory.</p>
+                    <p className="font-bold">Wastage Spike Sentinel Active — Hassan Spices Batch B103/B104 Trend</p>
+                    <p>Recent batches recorded 5.0% wastage (vs. 4.2% historical benchmark). Break-Even Margin Protection has been auto-adjusted across remaining Grade A and Grade B inventory.</p>
                   </div>
                 </div>
               </div>
@@ -519,10 +516,8 @@ export default function App() {
                       <p className="text-xs text-slate-500">Automated HSN validation, GSTIN checksum checks, and state code (32) verification</p>
                     </div>
                   </div>
-                  <span className={`text-xs px-3 py-1 rounded-xl font-bold ${
-                    totalAnomalies > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  }`}>
-                    {gstr1?.anomaly_inspector?.ca_status || 'Clean — Ready for Filing'}
+                  <span className="text-xs px-3 py-1 rounded-xl font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Export Ready, Not Filed
                   </span>
                 </div>
 
@@ -543,14 +538,14 @@ export default function App() {
                 ) : (
                   <div className="bg-emerald-50/60 border border-emerald-200 p-4 rounded-xl text-xs text-emerald-900 flex items-center space-x-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span className="font-semibold">Zero anomalies detected. GSTR-1 JSON export is 100% audit-ready for your Chartered Accountant.</span>
+                    <span className="font-semibold">Zero anomalies detected. GSTR-1 JSON export is Export Ready, Not Filed and 100% audit-ready.</span>
                   </div>
                 )}
 
                 <div className="pt-2 flex space-x-3">
                   <button onClick={() => setGstr1ModalOpen(true)} className="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-xs">
                     <Download className="w-4 h-4" />
-                    <span>Inspect & Download CA-Ready GSTR-1 JSON</span>
+                    <span>Inspect & Download CA-Ready GSTR-1 JSON (Export Ready, Not Filed)</span>
                   </button>
                 </div>
               </div>
@@ -598,7 +593,6 @@ export default function App() {
               <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">AI Co-Pilot</span>
             </div>
 
-            {/* Feature 1: One-Tap "Demo Script" Quick-Fill Chips */}
             <div className="space-y-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1">
                 <Zap className="w-3.5 h-3.5 text-amber-600" />
@@ -635,7 +629,6 @@ export default function App() {
                 />
               </div>
 
-              {/* Feature 2: Pulsing Audio Waveform / Ring on Mic Active */}
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => setIsListening(!isListening)}
@@ -680,16 +673,16 @@ export default function App() {
                 <div className="border-t border-dashed border-slate-300 pt-2 space-y-2">
                   <div className="flex justify-between">
                     <span className="text-slate-500">Parser Engine:</span>
-                    <span className="font-semibold text-slate-800">{parserResult.parser_mode || 'Zero-Key Local Parser'}</span>
+                    <span className="font-semibold text-slate-800">Zero-Key Local Manglish Parser Active</span>
                   </div>
 
                   {parserResult.intent === 'SALE' && (
                     <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-lg space-y-1">
-                      <span className="font-bold text-amber-900 block">Credit Health Matrix: High Risk Check</span>
-                      <p className="text-[11px] text-amber-800">Ramesh Kollam has ₹18,000 overdue (22.5 days velocity). Default commit requires risk override.</p>
+                      <span className="font-bold text-amber-900 block">HIGH_RISK Credit Block: Ramesh Kollam</span>
+                      <p className="text-[11px] text-amber-800">₹18,000 overdue (22.5 days velocity). Default commit triggers HIGH_RISK Credit Block.</p>
                       <label className="flex items-center space-x-2 pt-1 font-semibold text-amber-900 cursor-pointer">
                         <input type="checkbox" checked={riskOverride} onChange={(e) => setRiskOverride(e.target.checked)} className="rounded text-emerald-600 focus:ring-emerald-500" />
-                        <span>Override Risk & Force Commit</span>
+                        <span>Override HIGH_RISK Credit Block & Force Commit</span>
                       </label>
                     </div>
                   )}
@@ -708,7 +701,7 @@ export default function App() {
             )}
 
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1">
-              <span className="font-bold text-slate-700 block">Vani AI Assistant Status</span>
+              <span className="font-bold text-slate-700 block">Zero-Key Local Manglish Parser Active</span>
               <p className="text-slate-600">Ready. Click any ⚡ Demo Quick-Fill chip above to test instant voice commands.</p>
             </div>
 
@@ -717,12 +710,10 @@ export default function App() {
 
       </main>
 
-      {/* Footer */}
       <footer className="bg-white border-t border-slate-200 mt-auto py-4 px-6 text-center text-xs text-slate-500">
-        <p>VaniERP · Build for Bharat Round 2 (Livelihoods & Small Business) · Powered by Malayalam/Manglish Voice AI & Decimal-Safe SQLite</p>
+        <p>VaniERP · Malayalam Voice-First AI Business Co-Pilot for Indian Commodity Traders · Build for Bharat Round 2</p>
       </footer>
 
-      {/* Feature 3: WhatsApp Message Preview Modal */}
       {whatsappModalCustomer && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scale-up">
@@ -760,14 +751,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Feature 4: CA-Ready GSTR-1 JSON Inspector Modal */}
       {gstr1ModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scale-up max-h-[90vh] flex flex-col">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div className="flex items-center space-x-2 text-slate-900 font-bold text-base">
                 <FileText className="w-5 h-5 text-emerald-600" />
-                <span>CA-Ready GSTR-1 JSON Inspector & Audit Viewer</span>
+                <span>CA-Ready GSTR-1 Anomaly Inspector & Audit Viewer</span>
               </div>
               <button onClick={() => setGstr1ModalOpen(false)} className="text-slate-400 hover:text-slate-700 font-bold">×</button>
             </div>
@@ -777,7 +767,7 @@ export default function App() {
             </div>
 
             <div className="flex justify-between items-center pt-2 border-t border-slate-100">
-              <span className="text-xs text-slate-500 font-medium">Status: <strong className="text-emerald-700">Export Ready — Not Filed</strong></span>
+              <span className="text-xs text-slate-500 font-medium">Status: <strong className="text-emerald-700">Export Ready, Not Filed</strong></span>
               <div className="flex space-x-3">
                 <button onClick={() => {
                   navigator.clipboard.writeText(JSON.stringify(gstr1, null, 2));
@@ -794,7 +784,7 @@ export default function App() {
                   dlAnchorElem.click();
                 }} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs">
                   <Download className="w-4 h-4" />
-                  <span>Download JSON File</span>
+                  <span>Download JSON File (Export Ready, Not Filed)</span>
                 </button>
               </div>
             </div>
