@@ -1,0 +1,173 @@
+import sqlite3
+import os
+from pathlib import Path
+
+DEFAULT_DB_PATH = os.getenv("DATABASE_PATH", "/app/data/vanierp.db")
+
+def get_db_path():
+    path_str = os.getenv("DATABASE_PATH", "./vanierp.db")
+    path = Path(path_str)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return str(path)
+
+def get_db_connection():
+    db_path = get_db_path()
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    # 1. Batches table (Reverse BOM intake)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS batches (
+            id TEXT PRIMARY KEY,
+            commodity TEXT NOT NULL,
+            raw_qty REAL NOT NULL,
+            raw_cost REAL NOT NULL,
+            labour_cost REAL NOT NULL,
+            transport_cost REAL NOT NULL,
+            wastage_qty REAL NOT NULL,
+            sellable_qty REAL NOT NULL,
+            avg_landed_cost REAL NOT NULL,
+            supplier_name TEXT,
+            status TEXT DEFAULT 'COMMITTED',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # 2. Batch Outputs (Grade-wise breakdown)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS batch_outputs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_id TEXT NOT NULL,
+            grade TEXT NOT NULL,
+            qty REAL NOT NULL,
+            allocated_cost REAL NOT NULL,
+            FOREIGN KEY(batch_id) REFERENCES batches(id)
+        )
+    """)
+
+    # 3. Customers table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            location TEXT NOT NULL,
+            phone TEXT,
+            outstanding_due REAL DEFAULT 0.0,
+            gstin TEXT
+        )
+    """)
+
+    # 4. Suppliers table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS suppliers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            phone TEXT,
+            rating TEXT
+        )
+    """)
+
+    # 5. Sales table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sales (
+            id TEXT PRIMARY KEY,
+            customer_id INTEGER NOT NULL,
+            batch_id TEXT NOT NULL,
+            grade TEXT NOT NULL,
+            qty REAL NOT NULL,
+            unit_price REAL NOT NULL,
+            total_amount REAL NOT NULL,
+            cash_received REAL NOT NULL,
+            credit_amount REAL NOT NULL,
+            status TEXT DEFAULT 'COMMITTED',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(customer_id) REFERENCES customers(id),
+            FOREIGN KEY(batch_id) REFERENCES batches(id)
+        )
+    """)
+
+    # 6. Payments table (Udhaar & cash recovery)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            amount REAL NOT NULL,
+            mode TEXT NOT NULL,
+            notes TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(customer_id) REFERENCES customers(id)
+        )
+    """)
+
+    # 7. Stock Movements table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS stock_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_id TEXT NOT NULL,
+            grade TEXT NOT NULL,
+            change_qty REAL NOT NULL,
+            reason TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # 8. Audit Log (Append-only voice transcript and transaction logs)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            transaction_id TEXT,
+            original_transcript TEXT NOT NULL,
+            intent TEXT NOT NULL,
+            slots TEXT NOT NULL,
+            confirmation_status TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    conn.commit()
+
+    # Seed initial data if empty
+    cursor.execute("SELECT COUNT(*) FROM suppliers")
+    if cursor.fetchone()[0] == 0:
+        seed_data(conn)
+
+    conn.close()
+
+def seed_data(conn):
+    cursor = conn.cursor()
+
+    # Suppliers
+    cursor.execute("INSERT INTO suppliers (name, phone, rating) VALUES (?, ?, ?)", ("Hassan Spices", "+919847012345", "Top Grade-A Recovery"))
+    cursor.execute("INSERT INTO suppliers (name, phone, rating) VALUES (?, ?, ?)", ("Malabar Agro Traders", "+919447198765", "Reliable Bulk"))
+
+    # Customers
+    cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, gstin) VALUES (?, ?, ?, ?, ?)", 
+                   ("Ramesh Kollam", "Kollam", "+919847111222", 18000.0, "32AABCR1234F1Z5"))
+    cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, gstin) VALUES (?, ?, ?, ?, ?)", 
+                   ("Ramesh Kayamkulam", "Kayamkulam", "+919847333444", 0.0, "32AABCR5678F1Z9"))
+
+    # Initial Seed Batch B103
+    cursor.execute("""
+        INSERT INTO batches (id, commodity, raw_qty, raw_cost, labour_cost, transport_cost, wastage_qty, sellable_qty, avg_landed_cost, supplier_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("B103", "Turmeric (Manjal)", 100.0, 50000.0, 1500.0, 500.0, 5.0, 95.0, 547.37, "Hassan Spices"))
+
+    cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade A", 60.0, 32842.21))
+    cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade B", 35.0, 19157.79))
+
+    # Seed Sale for Ramesh Kollam
+    cursor.execute("""
+        INSERT INTO sales (id, customer_id, batch_id, grade, qty, unit_price, total_amount, cash_received, credit_amount, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, ("S101", 1, "B103", "Grade B", 10.0, 580.0, 5800.0, 0.0, 5800.0, "COMMITTED"))
+
+    conn.commit()
+
+if __name__ == "__main__":
+    init_db()
+    print("Database initialized and seeded successfully.")
