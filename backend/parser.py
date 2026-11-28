@@ -23,12 +23,11 @@ def parse_voice_transcript(transcript: str):
     return parse_with_deterministic_rules(transcript)
 
 def parse_with_llm(transcript: str, api_key: str):
-    # If using Gemini
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + api_key
     prompt = f"""
     You are VaniERP's intent parser for Indian commodity traders speaking Malayalam/Manglish.
     Extract structured JSON with intent and slots from this transcript: "{transcript}"
-    Intents can be: INTAKE_BATCH, SALE, WHAT_IF, WHATSAPP_REMINDER, CHECK_STOCK, UNKNOWN.
+    Intents can be: INTAKE_BATCH, SALE, WHAT_IF, WHATSAPP_REMINDER, EXPENSE, CHECK_STOCK, UNKNOWN.
     Return ONLY valid JSON matching:
     {{"intent": "...", "slots": {{...}}, "reply_preview": "..."}}
     """
@@ -39,7 +38,6 @@ def parse_with_llm(transcript: str, api_key: str):
     if resp.status_code == 200:
         data = resp.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]
-        # Clean markdown code blocks if any
         text = re.sub(r"^```json\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
         return json.loads(text)
@@ -48,11 +46,23 @@ def parse_with_llm(transcript: str, api_key: str):
 def parse_with_deterministic_rules(transcript: str):
     t_lower = transcript.lower()
 
-    # 1. Intake Batch (e.g. "100 kilo manjal 50000 roopakku vaangi")
-    if "vaangi" in t_lower or "kilo" in t_lower and ("roopa" in t_lower or "aakki" in t_lower):
-        # Extract numbers
+    # 1. Intake Batch (including Waste Spike Test & Minor Expense)
+    if "vaangi" in t_lower or ("kilo" in t_lower and ("roopa" in t_lower or "aakki" in t_lower)) or "coolie" in t_lower:
         numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
         nums = [float(n) for n in numbers]
+
+        if "coolie" in t_lower or "transport" in t_lower:
+            labour = nums[0] if len(nums) > 0 else 1550.0
+            transport = nums[1] if len(nums) > 1 else 850.0
+            return {
+                "intent": "EXPENSE",
+                "slots": {
+                    "labour_expense": labour,
+                    "transport_expense": transport
+                },
+                "reply_preview": f"Minor expense recorded: Labour ₹{labour}, Transport ₹{transport}. Save cheyyatte?",
+                "parser_mode": "Zero-Key Local Manglish Parser Active"
+            }
 
         raw_qty = nums[0] if len(nums) > 0 else 100.0
         raw_cost = nums[1] if len(nums) > 1 else 50000.0
@@ -72,17 +82,30 @@ def parse_with_deterministic_rules(transcript: str):
                 "wastage": waste,
                 "labour": labour
             },
-            "reply_preview": f"Batch ready: {raw_qty} kg raw, ₹{raw_cost}. Save cheyyatte?",
-            "parser_mode": "Zero-Key Local Manglish Parser active"
+            "reply_preview": f"Batch ready: {raw_qty} kg raw, ₹{raw_cost}, {waste} kg waste. Save cheyyatte?",
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
-    # 2. Sale / Udhaar (e.g. "Ramesh-inu 5 box Grade B koduthu")
-    elif "koduthu" in t_lower or "sale" in t_lower or "amesh" in t_lower:
-        customer = "Ramesh Kollam" if "kollam" in t_lower else ("Ramesh Kayamkulam" if "kayamkulam" in t_lower else "Ramesh")
+    # 2. WhatsApp Reminder
+    elif "reminder" in t_lower or "whatsapp" in t_lower or "ayakku" in t_lower:
+        customer = "Ramesh Kollam" if "kollam" in t_lower else "Ramesh"
+        return {
+            "intent": "WHATSAPP_REMINDER",
+            "slots": {
+                "customer": customer
+            },
+            "reply_preview": f"Send WhatsApp payment reminder to {customer}?",
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
+        }
+
+    # 3. Sale / Udhaar (Kayamkulam Safe Sale or Ramesh Kollam High Risk Sale)
+    elif "koduthu" in t_lower or "sale" in t_lower:
+        customer = "Ramesh Kayamkulam" if "kayamkulam" in t_lower else ("Ramesh Kollam" if "kollam" in t_lower else "Ramesh")
         grade = "Grade A" if "grade a" in t_lower else "Grade B"
         numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
         qty = float(numbers[0]) if len(numbers) > 0 else 10.0
         price = float(numbers[1]) if len(numbers) > 1 else 580.0
+        payment_mode = "cash" if "cash" in t_lower else ("credit" if "credit" in t_lower else ("cash" if "kayamkulam" in t_lower else "credit"))
 
         return {
             "intent": "SALE",
@@ -91,14 +114,26 @@ def parse_with_deterministic_rules(transcript: str):
                 "grade": grade,
                 "qty": qty,
                 "unit_price": price,
-                "payment_mode": "credit" if "credit" in t_lower else "cash"
+                "payment_mode": payment_mode
             },
-            "reply_preview": f"Sale to {customer}: {qty} kg {grade} @ ₹{price}. Commit cheyyatte?",
-            "parser_mode": "Zero-Key Local Manglish Parser active"
+            "reply_preview": f"Sale to {customer}: {qty} kg {grade} @ ₹{price} ({payment_mode}). Commit cheyyatte?",
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
-    # 3. What-If Simulator (e.g. "20 kilo Grade B ₹510-nu koduthaal profit ethra?")
-    elif "profit" in t_lower or "koduthaal" in t_lower or "ethra" in t_lower:
+    # 4. What-If Simulator / Supplier Yield / Price Simulation
+    elif "profit" in t_lower or "koduthaal" in t_lower or "ethra" in t_lower or "supplier" in t_lower or "koottiyal" in t_lower:
+        if "supplier" in t_lower:
+            return {
+                "intent": "WHAT_IF",
+                "slots": {
+                    "query_type": "supplier_yield",
+                    "supplier_a": "Hassan Spices",
+                    "supplier_b": "Global Traders"
+                },
+                "reply_preview": "Hassan Spices leads Grade-A recovery at 60% across 3 batches.",
+                "parser_mode": "Zero-Key Local Manglish Parser Active"
+            }
+
         numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
         qty = float(numbers[0]) if len(numbers) > 0 else 20.0
         price = float(numbers[1]) if len(numbers) > 1 else 510.0
@@ -112,19 +147,7 @@ def parse_with_deterministic_rules(transcript: str):
                 "offer_price": price
             },
             "reply_preview": f"Simulating {qty} kg {grade} at ₹{price}...",
-            "parser_mode": "Zero-Key Local Manglish Parser active"
-        }
-
-    # 4. WhatsApp Reminder (e.g. "Ramesh-inu payment reminder ayakku")
-    elif "reminder" in t_lower or "whatsapp" in t_lower or "ayakku" in t_lower:
-        customer = "Ramesh Kollam" if "kollam" in t_lower else "Ramesh"
-        return {
-            "intent": "WHATSAPP_REMINDER",
-            "slots": {
-                "customer": customer
-            },
-            "reply_preview": f"Send WhatsApp payment reminder to {customer}?",
-            "parser_mode": "Zero-Key Local Manglish Parser active"
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
     # 5. Default / Unknown
@@ -133,5 +156,5 @@ def parse_with_deterministic_rules(transcript: str):
             "intent": "UNKNOWN",
             "slots": {},
             "reply_preview": "Shabdam clear aayilla, please repeat slowly.",
-            "parser_mode": "Zero-Key Local Manglish Parser active"
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
         }

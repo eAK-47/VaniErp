@@ -181,6 +181,36 @@ def get_audit_log():
     conn.close()
     return {"audit_log": logs}
 
+@app.post("/api/payments")
+def record_payment(payload: dict = Body(...)):
+    try:
+        customer_id = int(payload["customer_id"])
+        amount = float(payload["amount"])
+        mode = payload.get("mode", "Cash")
+        notes = payload.get("notes", "Payment In against Udhaar")
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO payments (customer_id, amount, mode, notes)
+            VALUES (?, ?, ?, ?)
+        """, (customer_id, amount, mode, notes))
+
+        cursor.execute("""
+            UPDATE customers SET outstanding_due = MAX(0.0, outstanding_due - ?) WHERE id = ?
+        """, (amount, customer_id))
+
+        cursor.execute("""
+            INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
+            VALUES (?, ?, ?, ?, ?)
+        """, (f"PAY-{customer_id}", f"Recorded {mode} payment of ₹{amount}", "PAYMENT_IN", json.dumps(payload), "COMMITTED"))
+
+        conn.commit()
+        conn.close()
+        return {"status": "success", "message": f"Recorded ₹{amount} payment successfully."}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 # --- STATIC SPA SERVING ---
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path("/app/static") if Path("/app/static").exists() else BASE_DIR / "frontend" / "dist"

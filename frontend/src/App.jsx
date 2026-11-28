@@ -593,27 +593,48 @@ export default function App() {
               <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">AI Co-Pilot</span>
             </div>
 
+            {/* All 9 Demo Quick-Fill Chips */}
             <div className="space-y-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1">
                 <Zap className="w-3.5 h-3.5 text-amber-600" />
-                <span>Demo Quick-Fill Chips (10s Testing)</span>
+                <span>Demo Quick-Fill Chips (9 Core Flows)</span>
               </span>
               <div className="flex flex-wrap gap-1.5">
                 <button onClick={() => simulateSampleVoice("Innu 100 kilo manjal 50000 roopakku vaangi; 60 kilo Grade A, 35 kilo Grade B, 5 kilo waste; labour 2000")}
-                  className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold flex items-center space-x-1">
-                  <span>⚡ 100kg Manjal 50k</span>
+                  className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold">
+                  ⚡ 100kg Manjal 50k
                 </button>
                 <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu 10 box Grade B koduthu ₹580 rate")}
-                  className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold flex items-center space-x-1">
-                  <span>⚡ Ramesh 5 Box Sale</span>
+                  className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-900 px-2.5 py-1.5 rounded-lg border border-rose-200 transition font-bold">
+                  ⚡ Ramesh 5 Box Sale
                 </button>
                 <button onClick={() => simulateSampleVoice("20 kilo Grade B ₹510-nu koduthaal profit ethra?")}
-                  className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2.5 py-1.5 rounded-lg border border-indigo-200 transition font-bold flex items-center space-x-1">
-                  <span>⚡ Simulate ₹510 Deal</span>
+                  className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2.5 py-1.5 rounded-lg border border-indigo-200 transition font-bold">
+                  ⚡ Simulate ₹510 Deal
                 </button>
                 <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu payment reminder ayakku")}
-                  className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-900 px-2.5 py-1.5 rounded-lg border border-rose-200 transition font-bold flex items-center space-x-1">
-                  <span>⚡ Ramesh Reminder</span>
+                  className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold">
+                  ⚡ Ramesh Reminder
+                </button>
+                <button onClick={() => simulateSampleVoice("Innu 100 kilo manjal 48000 roopakku vaangi; 50 kilo Grade A, 30 kilo Grade B, 20 kilo waste; labour 1500")}
+                  className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold">
+                  ⚡ Waste Spike Test
+                </button>
+                <button onClick={() => simulateSampleVoice("Ramesh Kayamkulam-inu 15 box Grade A koduthu ₹650 rate cash")}
+                  className="text-xs bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 rounded-lg border border-teal-200 transition font-bold">
+                  ⚡ Kayamkulam Safe Sale
+                </button>
+                <button onClick={() => simulateSampleVoice("Hassan Spices vs Global Traders - ethu supplier-aanu best Grade A recovery tharunne?")}
+                  className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-900 px-2.5 py-1.5 rounded-lg border border-blue-200 transition font-bold">
+                  ⚡ Supplier Yield
+                </button>
+                <button onClick={() => simulateSampleVoice("Innu coolie-kku 1550 roopayum transport-nu 850 roopayum koduthu")}
+                  className="text-xs bg-purple-50 hover:bg-purple-100 text-purple-900 px-2.5 py-1.5 rounded-lg border border-purple-200 transition font-bold">
+                  ⚡ Minor Expense
+                </button>
+                <button onClick={() => simulateSampleVoice("Grade A ₹20 koottiyal, Grade B ₹10 kurachal total profit ethra varum?")}
+                  className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold">
+                  ⚡ Price Simulation
                 </button>
               </div>
             </div>
