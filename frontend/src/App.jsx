@@ -3,7 +3,7 @@ import {
   Mic, Send, AlertTriangle, CheckCircle2, RefreshCw, FileText, 
   IndianRupee, Package, ShieldAlert, PhoneCall, Activity, AlertOctagon,
   TrendingUp, Users, AlertCircle, CheckCircle, ArrowUpRight, ArrowDownRight,
-  Sliders, Zap, ShieldCheck, Download, ExternalLink, ChevronRight, Copy, MessageSquare, X
+  Sliders, Zap, ShieldCheck, Download, ExternalLink, ChevronRight, Copy, MessageSquare, X, RotateCcw
 } from 'lucide-react';
 
 export default function App() {
@@ -21,14 +21,13 @@ export default function App() {
   const [notification, setNotification] = useState('');
   const [allocationMode, setAllocationMode] = useState('value');
   const [riskOverride, setRiskOverride] = useState(false);
+  const [demoChipsOpen, setDemoChipsOpen] = useState(false);
 
   // Modals state
   const [whatsappModalCustomer, setWhatsappModalCustomer] = useState(null);
   const [gstr1ModalOpen, setGstr1ModalOpen] = useState(false);
   const [whatIfModalOpen, setWhatIfModalOpen] = useState(false);
   const [whatIfResult, setWhatIfResult] = useState(null);
-  const [simGradeA, setSimGradeA] = useState(20.0);
-  const [simGradeB, setSimGradeB] = useState(-10.0);
   const [simShiftResult, setSimShiftResult] = useState(null);
 
   // Highlight Section state
@@ -77,6 +76,19 @@ export default function App() {
     }
   };
 
+  const handleDemoReset = async () => {
+    if (!confirm("Reset demo data to initial seed state?")) return;
+    try {
+      const res = await fetch('/api/demo/reset', { method: 'POST' });
+      if (res.ok) {
+        setNotification("Demo reset successfully. Initial seed state restored.");
+        await refreshDashboardData();
+      }
+    } catch (e) {
+      alert("Failed to reset demo.");
+    }
+  };
+
   const formatINR = (amount) => {
     return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(amount || 0);
   };
@@ -101,7 +113,6 @@ export default function App() {
         const targetCust = customers.find(c => c.name.toLowerCase().includes(custName.toLowerCase())) || customers[0];
         setWhatsappModalCustomer(targetCust);
       } else if (data.intent === 'WHAT_IF') {
-        // Trigger What-If Popup Modal
         const slots = data.slots || {};
         if (slots.query_type === 'price_shift') {
           runPriceShiftSimulation(slots.grade_a_shift || 20.0, slots.grade_b_shift || -10.0);
@@ -220,7 +231,6 @@ export default function App() {
     handleVoiceSubmit(sampleText);
   };
 
-  // 4. Click-to-Track Navigation Helper
   const navigateToSection = (tabName, elementRef, sectionKey) => {
     setActiveTab(tabName);
     requestAnimationFrame(() => {
@@ -250,29 +260,29 @@ export default function App() {
             <div>
               <div className="flex items-center space-x-2">
                 <h1 className="font-bold text-lg tracking-tight text-slate-900">Vani<span className="text-emerald-600">ERP</span></h1>
-                <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200/60">Enterprise Pro</span>
               </div>
-              <p className="text-xs text-slate-500 font-medium">Malayalam Voice-First AI Business Co-Pilot for Indian Commodity Traders</p>
+              <p className="text-xs text-slate-500 font-medium">Voice-First AI Business Co-Pilot for Indian Commodity Traders</p>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto">
+          {/* Shortened Tab Labels without wrapping */}
+          <nav className="hidden md:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto whitespace-nowrap">
             <button
               onClick={() => setActiveTab('batches')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 ${
                 activeTab === 'batches' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Package className="w-4 h-4 text-emerald-600" />
-              <span>Batches & Costing</span>
+              <Package className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Batches</span>
             </button>
             <button
               onClick={() => setActiveTab('sales')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 ${
                 activeTab === 'sales' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <IndianRupee className="w-4 h-4 text-emerald-600" />
+              <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
               <span>Sales & Udhaar</span>
               {overdueCount > 0 && (
                 <span className="ml-1 px-1.5 py-0.2 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-full">
@@ -282,12 +292,12 @@ export default function App() {
             </button>
             <button
               onClick={() => setActiveTab('wastage')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 ${
                 activeTab === 'wastage' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <ShieldAlert className="w-4 h-4 text-amber-600" />
-              <span>Wastage & Sentinel</span>
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+              <span>Wastage</span>
               {wastageSpikesCount > 0 && (
                 <span className="ml-1 px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full">
                   {wastageSpikesCount}
@@ -296,12 +306,12 @@ export default function App() {
             </button>
             <button
               onClick={() => setActiveTab('alerts')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 ${
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 ${
                 activeTab === 'alerts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <FileText className="w-4 h-4 text-emerald-600" />
-              <span>CA-Ready GSTR-1 Inspector</span>
+              <FileText className="w-3.5 h-3.5 text-emerald-600" />
+              <span>GST & Audit</span>
               {totalAnomalies > 0 && (
                 <span className="ml-1 px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full">
                   {totalAnomalies}
@@ -310,15 +320,23 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center space-x-3">
-            <div className="hidden lg:flex items-center space-x-2 text-xs font-medium bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200">
+          {/* Single-line Status Badges & Reset Demo Button */}
+          <div className="flex items-center space-x-2.5">
+            <div className="hidden lg:flex items-center space-x-1.5 text-xs font-medium bg-slate-100 text-slate-700 px-2.5 py-1.5 rounded-xl border border-slate-200 whitespace-nowrap">
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-              <span>Online Sync Active</span>
+              <span>Online</span>
             </div>
-            <div className="text-xs bg-amber-50 text-amber-800 px-3 py-1.5 rounded-xl border border-amber-200/80 font-medium flex items-center space-x-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-600" />
-              <span>Zero-Key Local Manglish Parser Active</span>
+            <div className="text-[11px] bg-amber-50 text-amber-800 px-2.5 py-1.5 rounded-xl border border-amber-200/80 font-medium whitespace-nowrap">
+              API Key Not Set · Local Parser
             </div>
+            <button
+              onClick={handleDemoReset}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-xl transition border border-slate-200 flex items-center space-x-1 text-xs font-semibold whitespace-nowrap"
+              title="Reset Demo Data"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Reset Demo</span>
+            </button>
           </div>
         </div>
       </header>
@@ -334,7 +352,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Executive KPI Summary Strip (Interactive Click-to-Track) */}
+      {/* Executive KPI Summary Strip */}
       <section className="max-w-7xl mx-auto px-6 pt-6 w-full">
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
           
@@ -405,7 +423,7 @@ export default function App() {
             <div className="mt-2">
               <div className="text-xl font-bold tabular-nums text-slate-900">{wastageSpikesCount} <span className="text-xs font-normal text-slate-500">Spikes</span></div>
               <p className="text-[11px] text-amber-600 font-semibold mt-1 flex items-center space-x-0.5">
-                <span>Wastage Sentinel Active</span> <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition" />
+                <span>Wastage Spike Sentinel Active</span> <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition" />
               </p>
             </div>
           </div>
@@ -423,7 +441,7 @@ export default function App() {
             <div className="mt-2">
               <div className="text-xl font-bold tabular-nums text-slate-900">{totalAnomalies} <span className="text-xs font-normal text-slate-500">Errors</span></div>
               <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center space-x-0.5">
-                <span>CA-Ready Inspector</span> <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition" />
+                <span>CA-Ready GSTR-1 Anomaly Inspector</span> <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition" />
               </p>
             </div>
           </div>
@@ -438,11 +456,11 @@ export default function App() {
         <div className="lg:col-span-8 space-y-6">
 
           {/* Mobile Tab Switcher */}
-          <div className="md:hidden flex bg-white p-1 rounded-xl border border-slate-200 overflow-x-auto">
-            <button onClick={() => setActiveTab('batches')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg whitespace-nowrap ${activeTab === 'batches' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Batches</button>
-            <button onClick={() => setActiveTab('sales')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg whitespace-nowrap ${activeTab === 'sales' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Sales & Udhaar</button>
-            <button onClick={() => setActiveTab('wastage')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg whitespace-nowrap ${activeTab === 'wastage' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Wastage</button>
-            <button onClick={() => setActiveTab('alerts')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg whitespace-nowrap ${activeTab === 'alerts' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>CA GST</button>
+          <div className="md:hidden flex bg-white p-1 rounded-xl border border-slate-200 overflow-x-auto whitespace-nowrap">
+            <button onClick={() => setActiveTab('batches')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg ${activeTab === 'batches' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Batches</button>
+            <button onClick={() => setActiveTab('sales')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg ${activeTab === 'sales' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Sales & Udhaar</button>
+            <button onClick={() => setActiveTab('wastage')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg ${activeTab === 'wastage' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Wastage</button>
+            <button onClick={() => setActiveTab('alerts')} className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg ${activeTab === 'alerts' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>GST & Audit</button>
           </div>
 
           {/* TAB 1: BATCHES & COSTING */}
@@ -650,7 +668,6 @@ export default function App() {
                 </span>
               </div>
 
-              {/* Wastage Summary Row */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
                   <span className="text-[11px] text-slate-500 font-semibold block uppercase">Total Recorded Waste</span>
@@ -670,7 +687,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Batch-by-Batch Wastage Table */}
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
                   <h3 className="font-bold text-slate-900 text-sm">Batch-by-Batch Wastage & Break-Even Breakdown</h3>
@@ -716,7 +732,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Supplier Benchmark Comparison */}
               <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-3">
                 <h3 className="font-bold text-slate-900 text-sm">Supplier Benchmark Recovery Comparison</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -742,7 +757,7 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB 4: CA-READY GSTR-1 INSPECTOR */}
+          {/* TAB 4: CA-READY GSTR-1 INSPECTOR & SECURE AUDIT TRAIL */}
           {activeTab === 'alerts' && (
             <div ref={gstRef} className="space-y-6" id="section-gst-audit">
               
@@ -752,7 +767,7 @@ export default function App() {
                     <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600"><FileText className="w-5 h-5" /></div>
                     <div>
                       <h2 className="font-bold text-slate-900 text-base">CA-Ready GSTR-1 Anomaly Inspector</h2>
-                      <p className="text-xs text-slate-500">Automated HSN validation, GSTIN checksum checks, and state code (32) verification</p>
+                      <p className="text-xs text-slate-500">Automated HSN validation, GSTIN format validation & state code (32) checks</p>
                     </div>
                   </div>
                   <span className="text-xs px-3 py-1 rounded-xl font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -789,24 +804,43 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Secure Immutable Audit Trail (Fix 1: Non-Empty Rendering) */}
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
                   <h3 className="font-bold text-slate-900 text-sm">Secure Immutable Audit Trail</h3>
-                  <span className="text-xs text-slate-500 font-medium">Original voice transcripts & timestamps</span>
+                  <span className="text-xs text-slate-500 font-medium">Recent committed transactions (newest first)</span>
                 </div>
-                <div className="divide-y divide-slate-200 text-xs">
-                  {auditLog.map((log, idx) => (
-                    <div key={idx} className="px-6 py-3.5 flex justify-between items-center hover:bg-slate-50/60 transition">
-                      <div className="space-y-0.5">
-                        <span className="font-bold text-slate-900">Intent: {log.intent}</span>
-                        <p className="text-slate-600 italic">"{log.original_transcript}"</p>
-                      </div>
-                      <div className="text-right text-slate-500">
-                        <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{log.confirmation_status}</span>
-                        <span className="block text-[10px] mt-1">{log.created_at}</span>
-                      </div>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-200">
+                      <tr>
+                        <th className="px-6 py-3">Timestamp</th>
+                        <th className="px-6 py-3">Action Type (Intent)</th>
+                        <th className="px-6 py-3">Status</th>
+                        <th className="px-6 py-3">Original Spoken Transcript</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 text-slate-700">
+                      {auditLog.length > 0 ? (
+                        auditLog.map((log, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/60 transition">
+                            <td className="px-6 py-3.5 tabular-nums text-slate-500">{log.created_at}</td>
+                            <td className="px-6 py-3.5 font-bold text-slate-900">{log.intent}</td>
+                            <td className="px-6 py-3.5">
+                              <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {log.confirmation_status}
+                              </span>
+                            </td>
+                            <td className="px-6 py-3.5 italic text-slate-700">"{log.original_transcript}"</td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="4" className="px-6 py-6 text-center text-slate-400">No audit logs recorded yet.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
@@ -815,7 +849,7 @@ export default function App() {
 
         </div>
 
-        {/* Right Sticky Voice Co-Pilot Console (lg:col-span-4) */}
+        {/* Right Sticky Voice Co-Pilot Console (lg:col-span-4) - Fix 3: Voucher Rendered ABOVE Chips */}
         <div className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
           <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-6 shadow-md space-y-5">
             
@@ -832,94 +866,7 @@ export default function App() {
               <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">AI Co-Pilot</span>
             </div>
 
-            {/* All 9 Demo Quick-Fill Chips (Auto-trigger on click) */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1">
-                <Zap className="w-3.5 h-3.5 text-amber-600" />
-                <span>Demo Quick-Fill Chips (9 Core Flows)</span>
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                <button onClick={() => simulateSampleVoice("Innu 100 kilo manjal 50,000 roopakku vaangi; 60 kilo Grade A, 35 kilo Grade B aakki, 5 kilo waste; labour 2,000.")}
-                  className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold">
-                  ⚡ 100kg Manjal 50k
-                </button>
-                <button onClick={() => simulateSampleVoice("Ramesh-inu 5 box Grade B credit-il koduthu")}
-                  className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-900 px-2.5 py-1.5 rounded-lg border border-rose-200 transition font-bold">
-                  ⚡ Ramesh 5 Box Sale
-                </button>
-                <button onClick={() => simulateSampleVoice("20 kilo Grade B ₹510-nu koduthaal profit ethra?")}
-                  className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2.5 py-1.5 rounded-lg border border-indigo-200 transition font-bold">
-                  ⚡ Simulate ₹510 Deal
-                </button>
-                <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu payment reminder ayakku")}
-                  className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold">
-                  ⚡ Ramesh Reminder
-                </button>
-                <button onClick={() => simulateSampleVoice("Malabar Agro-il ninnu 100 kilo manjal 48,000 roopakku vaangi; 55 kilo Grade A, 35 kilo Grade B aakki, 10 kilo waste; labour 2,000.")}
-                  className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold">
-                  ⚡ Waste Spike Test
-                </button>
-                <button onClick={() => simulateSampleVoice("Ramesh Kayamkulam-inu 10 kilo Grade B ₹600-nu cash-il koduthu")}
-                  className="text-xs bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 rounded-lg border border-teal-200 transition font-bold">
-                  ⚡ Kayamkulam Safe Sale
-                </button>
-                <button onClick={() => simulateSampleVoice("Which supplier gives the best Grade-A recovery?")}
-                  className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-900 px-2.5 py-1.5 rounded-lg border border-blue-200 transition font-bold">
-                  ⚡ Supplier Yield
-                </button>
-                <button onClick={() => simulateSampleVoice("Latest batch-inu loading and transport charge ₹1,500 cash-il koduthu")}
-                  className="text-xs bg-purple-50 hover:bg-purple-100 text-purple-900 px-2.5 py-1.5 rounded-lg border border-purple-200 transition font-bold">
-                  ⚡ Minor Expense
-                </button>
-                <button onClick={() => simulateSampleVoice("Grade A ₹20 koottiyal, Grade B ₹10 kurachaal total profit ethra?")}
-                  className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold">
-                  ⚡ Price Simulation
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <div className="relative">
-                <textarea
-                  value={transcript}
-                  onChange={(e) => setTranscript(e.target.value)}
-                  placeholder="Dictate trade operations..."
-                  rows="3"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition resize-none"
-                />
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setIsListening(!isListening)}
-                  className={`p-3 rounded-xl transition flex items-center justify-center relative ${
-                    isListening ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
-                  }`}
-                  title="Toggle Microphone PTT"
-                >
-                  <Mic className="w-4 h-4" />
-                  {isListening && (
-                    <span className="absolute -inset-1 rounded-xl bg-rose-400 animate-ping opacity-30 pointer-events-none"></span>
-                  )}
-                </button>
-
-                {isListening ? (
-                  <div className="flex-1 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl flex items-center space-x-1.5 text-rose-700 text-xs font-bold animate-pulse">
-                    <span className="w-2 h-2 bg-rose-600 rounded-full"></span>
-                    <span>Listening... Speak Now (Wispr Flow active)</span>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => handleVoiceSubmit(transcript)}
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center space-x-1.5"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Process Command</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
+            {/* Vani Trade Voucher / Reply / Confirmation RENDERED ABOVE CHIPS (Fix 3) */}
             {parserResult && (
               <div className="bg-slate-50 border-2 border-emerald-600/40 rounded-xl p-4 space-y-3 text-xs animate-fade-in shadow-inner">
                 <div className="flex justify-between items-center border-b border-slate-200 pb-2">
@@ -960,6 +907,100 @@ export default function App() {
               </div>
             )}
 
+            {/* Quick-Fill Demo Chips collapsable toggle (Fix 3) */}
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1">
+                  <Zap className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Demo Quick-Fill Chips (9 Core Flows)</span>
+                </span>
+                <button 
+                  onClick={() => setDemoChipsOpen(!demoChipsOpen)}
+                  className="text-[11px] text-emerald-700 font-bold hover:underline"
+                >
+                  {demoChipsOpen ? 'Hide Chips' : 'Show Chips (9)'}
+                </button>
+              </div>
+
+              {demoChipsOpen && (
+                <div className="flex flex-wrap gap-1.5 pt-1 animate-fade-in">
+                  <button onClick={() => simulateSampleVoice("Innu 100 kilo manjal 50,000 roopakku vaangi; 60 kilo Grade A, 35 kilo Grade B aakki, 5 kilo waste; labour 2,000.")}
+                    className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold">
+                    ⚡ 100kg Manjal 50k
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Ramesh-inu 5 box Grade B credit-il koduthu")}
+                    className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-900 px-2.5 py-1.5 rounded-lg border border-rose-200 transition font-bold">
+                    ⚡ Ramesh 5 Box Sale
+                  </button>
+                  <button onClick={() => simulateSampleVoice("20 kilo Grade B ₹510-nu koduthaal profit ethra?")}
+                    className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2.5 py-1.5 rounded-lg border border-indigo-200 transition font-bold">
+                    ⚡ Simulate ₹510 Deal
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Ramesh Kollam-inu payment reminder ayakku")}
+                    className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold">
+                    ⚡ Ramesh Reminder
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Malabar Agro-il ninnu 100 kilo manjal 48,000 roopakku vaangi; 55 kilo Grade A, 35 kilo Grade B aakki, 10 kilo waste; labour 2,000.")}
+                    className="text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200 transition font-bold">
+                    ⚡ Waste Spike Test
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Ramesh Kayamkulam-inu 10 kilo Grade B ₹600-nu cash-il koduthu")}
+                    className="text-xs bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 rounded-lg border border-teal-200 transition font-bold">
+                    ⚡ Kayamkulam Safe Sale
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Which supplier gives the best Grade-A recovery?")}
+                    className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-900 px-2.5 py-1.5 rounded-lg border border-blue-200 transition font-bold">
+                    ⚡ Supplier Yield
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Latest batch-inu loading and transport charge ₹1,500 cash-il koduthu")}
+                    className="text-xs bg-purple-50 hover:bg-purple-100 text-purple-900 px-2.5 py-1.5 rounded-lg border border-purple-200 transition font-bold">
+                    ⚡ Minor Expense
+                  </button>
+                  <button onClick={() => simulateSampleVoice("Grade A ₹20 koottiyal, Grade B ₹10 kurachaal total profit ethra?")}
+                    className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition font-bold">
+                    ⚡ Price Simulation
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 pt-2 pb-2">
+              <div className="relative">
+                <textarea
+                  value={transcript}
+                  onChange={(e) => setTranscript(e.target.value)}
+                  placeholder="Dictate trade operations..."
+                  rows="3"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition resize-none"
+                />
+              </div>
+
+              {/* Prominent Speak & Send Action (Fix 3) */}
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setIsListening(!isListening)}
+                  className={`px-4 py-3 rounded-xl transition flex items-center space-x-1.5 font-bold text-xs relative ${
+                    isListening ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30 animate-pulse' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                  }`}
+                  title="Toggle Microphone PTT"
+                >
+                  <Mic className="w-4 h-4" />
+                  <span>{isListening ? 'Listening...' : 'Speak'}</span>
+                  {isListening && (
+                    <span className="absolute -inset-1 rounded-xl bg-rose-400 animate-ping opacity-30 pointer-events-none"></span>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => handleVoiceSubmit(transcript)}
+                  className="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center space-x-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send Command</span>
+                </button>
+              </div>
+            </div>
+
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1">
               <span className="font-bold text-slate-700 block">Zero-Key Local Manglish Parser Active</span>
               <p className="text-slate-600">Ready. Click any ⚡ Demo Quick-Fill chip above to test instant voice commands.</p>
@@ -970,11 +1011,11 @@ export default function App() {
 
       </main>
 
-      <footer className="bg-white border-t border-slate-200 mt-auto py-4 px-6 text-center text-xs text-slate-500">
+      <footer className="bg-white border-t border-slate-200 mt-auto py-4 px-6 text-center text-xs text-slate-500 pb-8 lg:pb-4">
         <p>VaniERP · Malayalam Voice-First AI Business Co-Pilot for Indian Commodity Traders · Build for Bharat Round 2</p>
       </footer>
 
-      {/* Feature 1: Interactive What-If & Profit Simulation Popup Modal */}
+      {/* Interactive What-If & Profit Simulation Popup Modal */}
       {whatIfModalOpen && (
         <div 
           role="dialog" 
@@ -1028,7 +1069,7 @@ export default function App() {
             {simShiftResult && (
               <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3">
                 <span className="font-bold text-slate-800 text-sm block">Multi-Grade Price Shift Simulation</span>
-                <div className="grid grid-cols-2 gap-3 text-xs bg-white p-3 rounded-lg border border-slate-200">
+                <div className="grid grid-cols-2 gap-2 text-xs bg-white p-3 rounded-lg border border-slate-200">
                   <div>
                     <span className="text-slate-500 block">Baseline Profit</span>
                     <span className="font-bold text-slate-900 text-sm">{formatINR(simShiftResult.baseline_profit)}</span>

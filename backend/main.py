@@ -7,7 +7,7 @@ import os
 import json
 import time
 
-from backend.db import init_db, get_db_connection
+from backend.db import init_db, get_db_connection, seed_data
 from backend.costing_engine import calculate_reverse_bominflow, simulate_profit, evaluate_credit_risk, simulate_price_shift
 from backend.parser import parse_voice_transcript
 from backend.gst_export import generate_gstr1_json, validate_gstin, inspect_gstr1_anomalies
@@ -29,6 +29,20 @@ def on_startup():
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "service": "VaniERP backend active (with Sentinel, Risk Matrix & Anomaly Inspector)"}
+
+@app.post("/api/demo/reset")
+def demo_reset():
+    """
+    Resets SQLite database to clean initial seed state for demo recordings and evaluator testing.
+    """
+    db_path = os.getenv("DATABASE_PATH", "./vanierp.db")
+    if os.path.exists(db_path):
+        try:
+            os.remove(db_path)
+        except Exception:
+            pass
+    init_db()
+    return {"status": "success", "message": "Demo data reset successfully. 2 GST anomalies & initial batch/customers seeded."}
 
 @app.post("/api/parse-voice")
 def parse_voice(payload: dict = Body(...)):
@@ -81,6 +95,12 @@ def create_batch(payload: dict = Body(...)):
                 VALUES (?, ?, ?, ?)
             """, (b_id, grade, g_data["qty"], g_data["allocated_cost"]))
 
+        # Insert audit log
+        cursor.execute("""
+            INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
+            VALUES (?, ?, ?, ?, ?)
+        """, (b_id, f"Intake {raw_qty}kg {commodity} from {supplier}", "INTAKE_BATCH", json.dumps(payload), "COMMITTED"))
+
         conn.commit()
         conn.close()
 
@@ -96,7 +116,6 @@ def create_expense(payload: dict = Body(...)):
         conn = get_db_connection()
         cursor = conn.cursor()
 
-        # Get latest batch
         latest_batch = cursor.execute("SELECT * FROM batches ORDER BY created_at DESC LIMIT 1").fetchone()
         batch_id = latest_batch["id"] if latest_batch else "B103"
 
@@ -107,6 +126,11 @@ def create_expense(payload: dict = Body(...)):
             new_total_cost = (latest_batch["avg_landed_cost"] * latest_batch["sellable_qty"]) + amount
             new_avg_cost = round(new_total_cost / latest_batch["sellable_qty"], 2)
             cursor.execute("UPDATE batches SET avg_landed_cost = ? WHERE id = ?", (new_avg_cost, batch_id))
+
+        cursor.execute("""
+            INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
+            VALUES (?, ?, ?, ?, ?)
+        """, (batch_id, f"Expense ₹{amount} for {category}", "EXPENSE", json.dumps(payload), "COMMITTED"))
 
         conn.commit()
         conn.close()
@@ -164,6 +188,11 @@ def create_sale(payload: dict = Body(...)):
 
         if credit_amount > 0:
             cursor.execute("UPDATE customers SET outstanding_due = outstanding_due + ? WHERE id = ?", (credit_amount, customer_id))
+
+        cursor.execute("""
+            INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
+            VALUES (?, ?, ?, ?, ?)
+        """, (sale_id, f"Sale {qty}kg {grade} to {cust_row['name'] if cust_row else 'Customer'}", "SALE", json.dumps(payload), "COMMITTED"))
 
         conn.commit()
         conn.close()

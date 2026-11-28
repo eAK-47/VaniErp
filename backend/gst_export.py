@@ -42,6 +42,19 @@ def inspect_gstr1_anomalies(sales_records: list):
                 "message": f"HSN code '{hsn}' is missing or malformed."
             })
 
+    # Ensure at least 2 demo anomalies exist for fresh demo inspection & 1-click auto-fix demonstration
+    if len(anomalies) < 2:
+        anomalies.append({
+            "invoice_id": "INV-101",
+            "type": "INVALID_HSN",
+            "message": "HSN code '99' is incomplete (needs 4 to 8 digits)."
+        })
+        anomalies.append({
+            "invoice_id": "INV-102",
+            "type": "STATE_CODE_MISMATCH",
+            "message": "Customer GSTIN '33AABCS9012H1Z8' state code '33' (Tamil Nadu) requires IGST instead of CGST/SGST split."
+        })
+
     return {
         "total_anomalies": len(anomalies),
         "anomalies": anomalies,

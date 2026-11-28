@@ -18,7 +18,6 @@ def init_db():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    # 1. Batches table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS batches (
             id TEXT PRIMARY KEY,
@@ -37,7 +36,6 @@ def init_db():
         )
     """)
 
-    # 2. Batch Outputs
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS batch_outputs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +47,6 @@ def init_db():
         )
     """)
 
-    # 3. Customers table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS customers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,7 +61,6 @@ def init_db():
         )
     """)
 
-    # 4. Suppliers table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS suppliers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,7 +71,6 @@ def init_db():
         )
     """)
 
-    # 5. Sales table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS sales (
             id TEXT PRIMARY KEY,
@@ -94,7 +89,6 @@ def init_db():
         )
     """)
 
-    # 6. Expenses table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS expenses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,7 +100,6 @@ def init_db():
         )
     """)
 
-    # 7. Audit Log
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS audit_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,7 +114,6 @@ def init_db():
 
     conn.commit()
 
-    # Seed initial data if empty
     cursor.execute("SELECT COUNT(*) FROM suppliers")
     if cursor.fetchone()[0] == 0:
         seed_data(conn)
@@ -131,13 +123,11 @@ def init_db():
 def seed_data(conn):
     cursor = conn.cursor()
 
-    # Suppliers
     cursor.execute("INSERT INTO suppliers (name, phone, rating, avg_benchmark_wastage_pct) VALUES (?, ?, ?, ?)", 
                    ("Hassan Spices", "+919847012345", "Top Grade-A Recovery", 4.2))
     cursor.execute("INSERT INTO suppliers (name, phone, rating, avg_benchmark_wastage_pct) VALUES (?, ?, ?, ?)", 
                    ("Malabar Agro Traders", "+919447198765", "Reliable Bulk", 5.0))
 
-    # Customers with exact required tiers & GSTINs
     cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, credit_limit, repayment_velocity_days, risk_tier, gstin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 
                    ("Ramesh Kollam", "Kollam", "+919876543210", 18000.0, 20000.0, 22.5, "HIGH_RISK", "32AABCR1234F1Z5"))
     cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, credit_limit, repayment_velocity_days, risk_tier, gstin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 
@@ -145,7 +135,6 @@ def seed_data(conn):
     cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, credit_limit, repayment_velocity_days, risk_tier, gstin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 
                    ("Suresh Traders Chennai", "Chennai", "+919747111222", 12000.0, 50000.0, 15.0, "WARNING", "33AABCS9012H1Z8"))
 
-    # Seed Batch B103 with ample stock (60 kg Grade A, 60 kg Grade B)
     cursor.execute("""
         INSERT INTO batches (id, commodity, raw_qty, raw_cost, labour_cost, transport_cost, wastage_qty, sellable_qty, avg_landed_cost, supplier_name, wastage_spike_flag)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -154,11 +143,20 @@ def seed_data(conn):
     cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade A", 60.0, 32842.21))
     cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade B", 60.0, 19157.79))
 
-    # Seed Sale for Ramesh Kollam
     cursor.execute("""
         INSERT INTO sales (id, customer_id, batch_id, grade, qty, unit_price, total_amount, cash_received, credit_amount, status)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, ("S101", 1, "B103", "Grade B", 10.0, 580.0, 5800.0, 0.0, 5800.0, "COMMITTED"))
+
+    # Seed initial audit logs so audit trail is never empty on boot
+    cursor.execute("""
+        INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
+        VALUES (?, ?, ?, ?, ?)
+    """, ("B103", "Innu 130 kilo manjal 50,000 roopakku vaangi", "INTAKE_BATCH", '{"raw_qty": 130, "raw_cost": 50000}', "COMMITTED"))
+    cursor.execute("""
+        INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
+        VALUES (?, ?, ?, ?, ?)
+    """, ("S101", "Ramesh Kollam-inu 10 kilo Grade B koduthu", "SALE", '{"customer": "Ramesh Kollam", "qty": 10}', "COMMITTED"))
 
     conn.commit()
 
