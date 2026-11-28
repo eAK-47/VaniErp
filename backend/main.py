@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
 import os
 import json
+import time
 
 from backend.db import init_db, get_db_connection
 from backend.costing_engine import calculate_reverse_bominflow, simulate_profit, evaluate_credit_risk
@@ -67,8 +68,7 @@ def create_batch(payload: dict = Body(...)):
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        cursor.execute("SELECT COUNT(*) FROM batches")
-        b_id = f"B10{cursor.fetchone()[0] + 1}"
+        b_id = f"B{int(time.time() * 1000) % 100000}"
 
         cursor.execute("""
             INSERT INTO batches (id, commodity, raw_qty, raw_cost, labour_cost, transport_cost, wastage_qty, sellable_qty, avg_landed_cost, supplier_name, wastage_spike_flag, status)
@@ -129,8 +129,7 @@ def create_sale(payload: dict = Body(...)):
                 conn.close()
                 raise HTTPException(status_code=400, detail=f"High Risk Credit Block: {cust_row['name']} has exceeded credit risk threshold ({risk_eval['utilization_pct']}% utilization). Cash payment required.")
 
-        cursor.execute("SELECT COUNT(*) FROM sales")
-        sale_id = f"S10{cursor.fetchone()[0] + 1}"
+        sale_id = f"S{int(time.time() * 1000) % 100000}"
 
         cursor.execute("""
             INSERT INTO sales (id, customer_id, batch_id, grade, qty, unit_price, total_amount, cash_received, credit_amount, status)
@@ -180,36 +179,6 @@ def get_audit_log():
     logs = [dict(row) for row in conn.execute("SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50").fetchall()]
     conn.close()
     return {"audit_log": logs}
-
-@app.post("/api/payments")
-def record_payment(payload: dict = Body(...)):
-    try:
-        customer_id = int(payload["customer_id"])
-        amount = float(payload["amount"])
-        mode = payload.get("mode", "Cash")
-        notes = payload.get("notes", "Payment In against Udhaar")
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO payments (customer_id, amount, mode, notes)
-            VALUES (?, ?, ?, ?)
-        """, (customer_id, amount, mode, notes))
-
-        cursor.execute("""
-            UPDATE customers SET outstanding_due = MAX(0.0, outstanding_due - ?) WHERE id = ?
-        """, (amount, customer_id))
-
-        cursor.execute("""
-            INSERT INTO audit_log (transaction_id, original_transcript, intent, slots, confirmation_status)
-            VALUES (?, ?, ?, ?, ?)
-        """, (f"PAY-{customer_id}", f"Recorded {mode} payment of ₹{amount}", "PAYMENT_IN", json.dumps(payload), "COMMITTED"))
-
-        conn.commit()
-        conn.close()
-        return {"status": "success", "message": f"Recorded ₹{amount} payment successfully."}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
 
 # --- STATIC SPA SERVING ---
 BASE_DIR = Path(__file__).resolve().parent.parent

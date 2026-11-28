@@ -18,7 +18,7 @@ def init_db():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    # 1. Batches table (Reverse BOM intake + wastage sentinel flag)
+    # 1. Batches table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS batches (
             id TEXT PRIMARY KEY,
@@ -37,7 +37,7 @@ def init_db():
         )
     """)
 
-    # 2. Batch Outputs (Grade-wise breakdown)
+    # 2. Batch Outputs
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS batch_outputs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +49,7 @@ def init_db():
         )
     """)
 
-    # 3. Customers table (with Dynamic Credit Health Scoring & Risk Matrix)
+    # 3. Customers table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS customers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,7 +64,7 @@ def init_db():
         )
     """)
 
-    # 4. Suppliers table (with benchmark wastage tracking)
+    # 4. Suppliers table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS suppliers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,16 +94,15 @@ def init_db():
         )
     """)
 
-    # 6. Payments table
+    # 6. Expenses table
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS payments (
+        CREATE TABLE IF NOT EXISTS expenses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            customer_id INTEGER NOT NULL,
+            batch_id TEXT,
+            category TEXT NOT NULL,
             amount REAL NOT NULL,
-            mode TEXT NOT NULL,
             notes TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(customer_id) REFERENCES customers(id)
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
@@ -132,26 +131,28 @@ def init_db():
 def seed_data(conn):
     cursor = conn.cursor()
 
-    # Suppliers with benchmark wastage
+    # Suppliers
     cursor.execute("INSERT INTO suppliers (name, phone, rating, avg_benchmark_wastage_pct) VALUES (?, ?, ?, ?)", 
                    ("Hassan Spices", "+919847012345", "Top Grade-A Recovery", 4.2))
     cursor.execute("INSERT INTO suppliers (name, phone, rating, avg_benchmark_wastage_pct) VALUES (?, ?, ?, ?)", 
                    ("Malabar Agro Traders", "+919447198765", "Reliable Bulk", 5.0))
 
-    # Customers with Risk Tiers
+    # Customers with exact required tiers & GSTINs
     cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, credit_limit, repayment_velocity_days, risk_tier, gstin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 
-                   ("Ramesh Kollam", "Kollam", "+919847111222", 18000.0, 25000.0, 22.5, "HIGH_RISK", "32AABCR1234F1Z5"))
+                   ("Ramesh Kollam", "Kollam", "+919876543210", 18000.0, 20000.0, 22.5, "HIGH_RISK", "32AABCR1234F1Z5"))
     cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, credit_limit, repayment_velocity_days, risk_tier, gstin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 
-                   ("Ramesh Kayamkulam", "Kayamkulam", "+919847333444", 0.0, 50000.0, 8.0, "SAFE", "32AABCR5678F1Z9"))
+                   ("Ramesh Kayamkulam", "Kayamkulam", "+919847333444", 0.0, 25000.0, 8.0, "SAFE", "32AABCR5678F1Z9"))
+    cursor.execute("INSERT INTO customers (name, location, phone, outstanding_due, credit_limit, repayment_velocity_days, risk_tier, gstin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 
+                   ("Suresh Traders Chennai", "Chennai", "+919747111222", 12000.0, 50000.0, 15.0, "WARNING", "33AABCS9012H1Z8"))
 
-    # Initial Seed Batch B103
+    # Seed Batch B103 with ample stock (60 kg Grade A, 60 kg Grade B)
     cursor.execute("""
         INSERT INTO batches (id, commodity, raw_qty, raw_cost, labour_cost, transport_cost, wastage_qty, sellable_qty, avg_landed_cost, supplier_name, wastage_spike_flag)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, ("B103", "Turmeric (Manjal)", 100.0, 50000.0, 1500.0, 500.0, 5.0, 95.0, 547.37, "Hassan Spices", 0))
+    """, ("B103", "Turmeric (Manjal)", 130.0, 50000.0, 1500.0, 500.0, 10.0, 120.0, 547.37, "Hassan Spices", 0))
 
     cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade A", 60.0, 32842.21))
-    cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade B", 35.0, 19157.79))
+    cursor.execute("INSERT INTO batch_outputs (batch_id, grade, qty, allocated_cost) VALUES (?, ?, ?, ?)", ("B103", "Grade B", 60.0, 19157.79))
 
     # Seed Sale for Ramesh Kollam
     cursor.execute("""
@@ -163,4 +164,4 @@ def seed_data(conn):
 
 if __name__ == "__main__":
     init_db()
-    print("Database initialized with advanced features successfully.")
+    print("Database initialized successfully.")

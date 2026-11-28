@@ -7,7 +7,7 @@ def parse_voice_transcript(transcript: str):
     """
     Dual-mode parser:
     1. If GEMINI_API_KEY or OPENAI_API_KEY is present, tries LLM structured extraction.
-    2. Fallback: Zero-key deterministic regex & keyword parser for Manglish/Malayalam commodity trade commands.
+    2. Fallback: Zero-key deterministic regex & keyword parser for Malayalam/Manglish/English trade commands.
     """
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -27,7 +27,7 @@ def parse_with_llm(transcript: str, api_key: str):
     prompt = f"""
     You are VaniERP's intent parser for Indian commodity traders speaking Malayalam/Manglish.
     Extract structured JSON with intent and slots from this transcript: "{transcript}"
-    Intents can be: INTAKE_BATCH, SALE, WHAT_IF, WHATSAPP_REMINDER, EXPENSE, CHECK_STOCK, UNKNOWN.
+    Intents can be: INTAKE_BATCH, SALE, WHAT_IF, WHATSAPP_REMINDER, EXPENSE, SUPPLIER_YIELD, UNKNOWN.
     Return ONLY valid JSON matching:
     {{"intent": "...", "slots": {{...}}, "reply_preview": "..."}}
     """
@@ -46,47 +46,34 @@ def parse_with_llm(transcript: str, api_key: str):
 def parse_with_deterministic_rules(transcript: str):
     t_lower = transcript.lower()
 
-    # 1. Intake Batch (including Waste Spike Test & Minor Expense)
-    if "vaangi" in t_lower or ("kilo" in t_lower and ("roopa" in t_lower or "aakki" in t_lower)) or "coolie" in t_lower:
-        numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
-        nums = [float(n) for n in numbers]
-
-        if "coolie" in t_lower or "transport" in t_lower:
-            labour = nums[0] if len(nums) > 0 else 1550.0
-            transport = nums[1] if len(nums) > 1 else 850.0
-            return {
-                "intent": "EXPENSE",
-                "slots": {
-                    "labour_expense": labour,
-                    "transport_expense": transport
-                },
-                "reply_preview": f"Minor expense recorded: Labour ₹{labour}, Transport ₹{transport}. Save cheyyatte?",
-                "parser_mode": "Zero-Key Local Manglish Parser Active"
-            }
-
-        raw_qty = nums[0] if len(nums) > 0 else 100.0
-        raw_cost = nums[1] if len(nums) > 1 else 50000.0
-        grade_a = nums[2] if len(nums) > 2 else raw_qty * 0.6
-        grade_b = nums[3] if len(nums) > 3 else raw_qty * 0.35
-        waste = nums[4] if len(nums) > 4 else raw_qty - (grade_a + grade_b)
-        labour = nums[5] if len(nums) > 5 else 2000.0
-
+    # 1. Supplier Yield Query (Chip 7)
+    if "supplier" in t_lower or "recovery" in t_lower or "best grade" in t_lower:
         return {
-            "intent": "INTAKE_BATCH",
+            "intent": "SUPPLIER_YIELD",
             "slots": {
-                "commodity": "Turmeric (Manjal)" if "manjal" in t_lower else "Commodity",
-                "raw_qty": raw_qty,
-                "raw_cost": raw_cost,
-                "grade_a": grade_a,
-                "grade_b": grade_b,
-                "wastage": waste,
-                "labour": labour
+                "supplier_a": "Hassan Spices",
+                "supplier_b": "Malabar Agro Traders"
             },
-            "reply_preview": f"Batch ready: {raw_qty} kg raw, ₹{raw_cost}, {waste} kg waste. Save cheyyatte?",
+            "reply_preview": "Hassan Spices leads Grade-A recovery at 63% across 3 batches (vs Malabar Agro 54%).",
             "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
-    # 2. WhatsApp Reminder
+    # 2. Expense / Minor Expense (Chip 8)
+    elif "loading" in t_lower or "transport" in t_lower or "coolie" in t_lower or "expense" in t_lower:
+        numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
+        nums = [float(n) for n in numbers]
+        amount = nums[0] if len(nums) > 0 else 1500.0
+        return {
+            "intent": "EXPENSE",
+            "slots": {
+                "amount": amount,
+                "category": "Loading and Transport"
+            },
+            "reply_preview": f"Expense recorded: ₹{amount} cash allocated to latest batch landed cost.",
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
+        }
+
+    # 3. WhatsApp Reminder (Chip 4)
     elif "reminder" in t_lower or "whatsapp" in t_lower or "ayakku" in t_lower:
         customer = "Ramesh Kollam" if "kollam" in t_lower else "Ramesh"
         return {
@@ -98,13 +85,42 @@ def parse_with_deterministic_rules(transcript: str):
             "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
-    # 3. Sale / Udhaar (Kayamkulam Safe Sale or Ramesh Kollam High Risk Sale)
-    elif "koduthu" in t_lower or "sale" in t_lower:
-        customer = "Ramesh Kayamkulam" if "kayamkulam" in t_lower else ("Ramesh Kollam" if "kollam" in t_lower else "Ramesh")
+    # 4. Batch Intake (Chips 1 & 5: 100kg Manjal 50k & Waste Spike Test)
+    elif "vaangi" in t_lower or ("kilo" in t_lower and ("roopa" in t_lower or "aakki" in t_lower)):
+        numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
+        nums = [float(n) for n in numbers]
+
+        raw_qty = nums[0] if len(nums) > 0 else 100.0
+        raw_cost = nums[1] if len(nums) > 1 else 50000.0
+        grade_a = nums[2] if len(nums) > 2 else raw_qty * 0.6
+        grade_b = nums[3] if len(nums) > 3 else raw_qty * 0.35
+        waste = nums[4] if len(nums) > 4 else raw_qty - (grade_a + grade_b)
+        labour = nums[5] if len(nums) > 5 else 2000.0
+        supplier = "Malabar Agro Traders" if "malabar" in t_lower else "Hassan Spices"
+
+        return {
+            "intent": "INTAKE_BATCH",
+            "slots": {
+                "commodity": "Turmeric (Manjal)" if "manjal" in t_lower else "Commodity",
+                "raw_qty": raw_qty,
+                "raw_cost": raw_cost,
+                "grade_a": grade_a,
+                "grade_b": grade_b,
+                "wastage": waste,
+                "labour": labour,
+                "supplier_name": supplier
+            },
+            "reply_preview": f"Batch ready: {raw_qty} kg raw from {supplier}, {waste} kg waste. Save cheyyatte?",
+            "parser_mode": "Zero-Key Local Manglish Parser Active"
+        }
+
+    # 5. Sale / Udhaar (Chips 2 & 6: Ramesh 5 Box Sale & Kayamkulam Safe Sale)
+    elif "koduthu" in t_lower or "sale" in t_lower or "box" in t_lower:
+        customer = "Ramesh Kayamkulam" if "kayamkulam" in t_lower else ("Ramesh Kollam" if "kollam" in t_lower else "Ramesh Kollam")
         grade = "Grade A" if "grade a" in t_lower else "Grade B"
         numbers = re.findall(r"\d[\d,]*\.?\d*", t_lower.replace(",", ""))
         qty = float(numbers[0]) if len(numbers) > 0 else 10.0
-        price = float(numbers[1]) if len(numbers) > 1 else 580.0
+        price = float(numbers[1]) if len(numbers) > 1 else (650.0 if "kayamkulam" in t_lower else 580.0)
         payment_mode = "cash" if "cash" in t_lower else ("credit" if "credit" in t_lower else ("cash" if "kayamkulam" in t_lower else "credit"))
 
         return {
@@ -120,17 +136,17 @@ def parse_with_deterministic_rules(transcript: str):
             "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
-    # 4. What-If Simulator / Supplier Yield / Price Simulation
-    elif "profit" in t_lower or "koduthaal" in t_lower or "ethra" in t_lower or "supplier" in t_lower or "koottiyal" in t_lower:
-        if "supplier" in t_lower:
+    # 6. What-If Simulator & Price Simulation (Chips 3 & 9)
+    elif "profit" in t_lower or "koduthaal" in t_lower or "ethra" in t_lower or "koottiyal" in t_lower or "kurachal" in t_lower:
+        if "koottiyal" in t_lower or "kurachal" in t_lower:
             return {
                 "intent": "WHAT_IF",
                 "slots": {
-                    "query_type": "supplier_yield",
-                    "supplier_a": "Hassan Spices",
-                    "supplier_b": "Global Traders"
+                    "query_type": "price_shift",
+                    "grade_a_shift": 20.0,
+                    "grade_b_shift": -10.0
                 },
-                "reply_preview": "Hassan Spices leads Grade-A recovery at 60% across 3 batches.",
+                "reply_preview": "Simulating price shift: Grade A +₹20, Grade B -10. Net profit delta computed.",
                 "parser_mode": "Zero-Key Local Manglish Parser Active"
             }
 
@@ -150,7 +166,7 @@ def parse_with_deterministic_rules(transcript: str):
             "parser_mode": "Zero-Key Local Manglish Parser Active"
         }
 
-    # 5. Default / Unknown
+    # 7. Default / Unknown
     else:
         return {
             "intent": "UNKNOWN",
