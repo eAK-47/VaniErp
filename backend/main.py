@@ -8,7 +8,7 @@ import json
 import time
 
 from backend.db import init_db, get_db_connection
-from backend.costing_engine import calculate_reverse_bominflow, simulate_profit, evaluate_credit_risk
+from backend.costing_engine import calculate_reverse_bominflow, simulate_profit, evaluate_credit_risk, simulate_price_shift
 from backend.parser import parse_voice_transcript
 from backend.gst_export import generate_gstr1_json, validate_gstin, inspect_gstr1_anomalies
 
@@ -88,6 +88,32 @@ def create_batch(payload: dict = Body(...)):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+@app.post("/api/expenses")
+def create_expense(payload: dict = Body(...)):
+    try:
+        amount = float(payload["amount"])
+        category = payload.get("category", "Loading and Transport")
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # Get latest batch
+        latest_batch = cursor.execute("SELECT * FROM batches ORDER BY created_at DESC LIMIT 1").fetchone()
+        batch_id = latest_batch["id"] if latest_batch else "B103"
+
+        cursor.execute("INSERT INTO expenses (batch_id, category, amount, notes) VALUES (?, ?, ?, ?)",
+                       (batch_id, category, amount, "Minor cash overhead allocated"))
+
+        if latest_batch:
+            new_total_cost = (latest_batch["avg_landed_cost"] * latest_batch["sellable_qty"]) + amount
+            new_avg_cost = round(new_total_cost / latest_batch["sellable_qty"], 2)
+            cursor.execute("UPDATE batches SET avg_landed_cost = ? WHERE id = ?", (new_avg_cost, batch_id))
+
+        conn.commit()
+        conn.close()
+        return {"status": "success", "batch_id": batch_id, "amount": amount}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 @app.get("/api/customers")
 def get_customers():
     conn = get_db_connection()
@@ -125,9 +151,9 @@ def create_sale(payload: dict = Body(...)):
         cust_row = cursor.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone()
         if cust_row:
             risk_eval = evaluate_credit_risk(cust_row["name"], cust_row["outstanding_due"], cust_row["credit_limit"], cust_row["repayment_velocity_days"], credit_amount)
-            if risk_eval["risk_tier"] == "HIGH_RISK" and credit_amount > 0:
+            if risk_eval["risk_tier"] == "HIGH_RISK" and credit_amount > 0 and not payload.get("force_override", False):
                 conn.close()
-                raise HTTPException(status_code=400, detail=f"High Risk Credit Block: {cust_row['name']} has exceeded credit risk threshold ({risk_eval['utilization_pct']}% utilization). Cash payment required.")
+                raise HTTPException(status_code=400, detail=f"High Risk Credit Block: {cust_row['name']} has exceeded credit risk threshold ({risk_eval['utilization_pct']}% utilization). Cash payment required or risk override.")
 
         sale_id = f"S{int(time.time() * 1000) % 100000}"
 
@@ -151,6 +177,20 @@ def create_sale(payload: dict = Body(...)):
 @app.post("/api/simulate")
 def simulate(payload: dict = Body(...)):
     try:
+        query_type = payload.get("query_type", "single")
+        if query_type == "price_shift":
+            res = simulate_price_shift(
+                grade_a_qty=float(payload.get("grade_a_qty", 60.0)),
+                grade_b_qty=float(payload.get("grade_b_qty", 35.0)),
+                grade_a_base=float(payload.get("grade_a_base", 640.0)),
+                grade_b_base=float(payload.get("grade_b_base", 580.0)),
+                grade_a_shift=float(payload.get("grade_a_shift", 20.0)),
+                grade_b_shift=float(payload.get("grade_b_shift", -10.0)),
+                landed_cost_a=float(payload.get("landed_cost_a", 547.37)),
+                landed_cost_b=float(payload.get("landed_cost_b", 547.37))
+            )
+            return res
+
         grade = payload.get("grade", "Grade B")
         qty = float(payload.get("qty", 20.0))
         offer_price = float(payload.get("offer_price", 510.0))
@@ -160,6 +200,27 @@ def simulate(payload: dict = Body(...)):
         return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/wastage-analytics")
+def wastage_analytics():
+    conn = get_db_connection()
+    batches = [dict(row) for row in conn.execute("SELECT * FROM batches").fetchall()]
+    suppliers = [dict(row) for row in conn.execute("SELECT * FROM suppliers").fetchall()]
+    conn.close()
+
+    total_raw = sum(b["raw_qty"] for b in batches) if batches else 100.0
+    total_waste = sum(b["wastage_qty"] for b in batches) if batches else 5.0
+    overall_waste_pct = round((total_waste / total_raw) * 100, 2) if total_raw > 0 else 0.0
+    estimated_cost_impact = round(total_waste * 547.37, 2)
+    active_sentinel_alerts = sum(1 for b in batches if b["wastage_spike_flag"] == 1)
+
+    return {
+        "total_wastage_kg": total_waste,
+        "overall_wastage_pct": overall_waste_pct,
+        "estimated_shrinkage_cost": estimated_cost_impact,
+        "active_sentinel_alerts": active_sentinel_alerts,
+        "suppliers": suppliers
+    }
 
 @app.get("/api/gst-export")
 def gst_export():

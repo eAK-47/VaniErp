@@ -70,11 +70,42 @@ def simulate_profit(grade: str, qty: float, offer_price: float, avg_landed_cost:
         "is_loss": bool(is_loss)
     }
 
+def simulate_price_shift(grade_a_qty: float, grade_b_qty: float, grade_a_base: float, grade_b_base: float, grade_a_shift: float, grade_b_shift: float, landed_cost_a: float, landed_cost_b: float):
+    """
+    Simulates multi-grade price shift (e.g. Grade A +20, Grade B -10).
+    """
+    q_a = Decimal(str(grade_a_qty))
+    q_b = Decimal(str(grade_b_qty))
+    
+    p_a_base = Decimal(str(grade_a_base))
+    p_b_base = Decimal(str(grade_b_base))
+    
+    p_a_sim = p_a_base + Decimal(str(grade_a_shift))
+    p_b_sim = p_b_base + Decimal(str(grade_b_shift))
+
+    c_a = Decimal(str(landed_cost_a))
+    c_b = Decimal(str(landed_cost_b))
+
+    rev_base = (q_a * p_a_base) + (q_b * p_b_base)
+    cost_base = (q_a * c_a) + (q_b * c_b)
+    profit_base = rev_base - cost_base
+
+    rev_sim = (q_a * p_a_sim) + (q_b * p_b_sim)
+    profit_sim = rev_sim - cost_base
+
+    net_delta = profit_sim - profit_base
+
+    return {
+        "baseline_revenue": float(rev_base.quantize(Decimal("0.01"))),
+        "baseline_profit": float(profit_base.quantize(Decimal("0.01"))),
+        "simulated_revenue": float(rev_sim.quantize(Decimal("0.01"))),
+        "simulated_profit": float(profit_sim.quantize(Decimal("0.01"))),
+        "net_profit_delta": float(net_delta.quantize(Decimal("0.01"))),
+        "grade_a_new_price": float(p_a_sim),
+        "grade_b_new_price": float(p_b_sim)
+    }
+
 def evaluate_credit_risk(customer_name: str, outstanding_due: float, credit_limit: float, repayment_velocity_days: float, proposed_credit_amount: float):
-    """
-    Dynamic Udhaar Credit Health Scoring & Risk Matrix.
-    Evaluates risk tier: SAFE, WARNING, HIGH_RISK.
-    """
     total_projected_due = outstanding_due + proposed_credit_amount
     utilization_pct = (total_projected_due / credit_limit) * 100 if credit_limit > 0 else 100
 
